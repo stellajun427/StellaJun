@@ -95,6 +95,19 @@ function App() {
             />
           </div>
         </form>
+
+        <div
+          aria-label="컨텐츠 영역"
+          className="mt-6 h-70 w-full max-w-md rounded-xl border border-neutral-800 bg-white shadow-xs sm:mt-8 sm:h-56"
+        >
+          <h4> Quiz 01: 타이타닉에 승객은 총 몇명인가? </h4>
+          <button
+            type="button"
+            className="cursor-pointer border border-neutral-800 bg-white px-6 py-1.5 text-sm font-medium text-neutral-900 shadow-xs transition-colors hover:bg-neutral-50"
+          >
+            정답 확인
+          </button>
+        </div>
       </main>
     </div>
   );
