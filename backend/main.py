@@ -9,6 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from supabase import create_client
 
+if __package__:
+    from .titanic.controller.titanic_controller import router as titanic_router
+else:
+    from titanic.controller.titanic_controller import router as titanic_router
+
 try:
     from supabase_auth.errors import AuthApiError
 except ImportError:
@@ -23,6 +28,7 @@ print("SUPABASE_KEY 설정:", bool(
 ))
 
 app = FastAPI()
+app.include_router(titanic_router)
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
 COOKIE = "naebiseo_access"
 app.add_middleware(

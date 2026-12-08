@@ -1,7 +1,8 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { api } from "./api";
 import titanicIcon from "./assets/titanic-icon.png";
 
 const PIPELINE_STEPS = [
@@ -11,19 +12,14 @@ const PIPELINE_STEPS = [
   "4. 생존 예측",
 ] as const;
 
-const SUMMARY_STATS = [
-  { label: "학습 데이터", value: "891명" },
-  { label: "테스트 데이터", value: "418명" },
-  { label: "학습 데이터 생존자", value: "342명" },
-  { label: "학습 데이터 생존율", value: "38.4%" },
-] as const;
-
 const MODEL_SCORES = [
   { name: "Logistic Regression", accuracy: 79 },
   { name: "Decision Tree", accuracy: 77 },
   { name: "Random Forest", accuracy: 82 },
   { name: "KNN", accuracy: 75 },
 ] as const;
+
+type SummaryStat = { label: string; value: number };
 
 type Gender = "여성" | "남성";
 type CabinClass = "1등석" | "2등석" | "3등석";
@@ -43,6 +39,33 @@ export function TitanicSection() {
   const [age, setAge] = useState("25");
   const [cabinClass, setCabinClass] = useState<CabinClass>("1등석");
   const [prediction, setPrediction] = useState<"생존" | "사망">("생존");
+
+  const [summaryStats, setSummaryStats] = useState<SummaryStat[]>([]);
+  const [summaryStatus, setSummaryStatus] = useState<"loading" | "loaded" | "error">("loading");
+
+  useEffect(() => {
+    let active = true;
+
+    api<{ summary_stats: SummaryStat[] }>("/titanic")
+      .then(({ summary_stats }) => {
+        if (!Array.isArray(summary_stats) || summary_stats.some((stat) =>
+          typeof stat?.label !== "string" || typeof stat.value !== "number"
+        )) {
+          throw new Error("Invalid Titanic summary response");
+        }
+        if (active) {
+          setSummaryStats(summary_stats);
+          setSummaryStatus("loaded");
+        }
+      })
+      .catch(() => {
+        if (active) setSummaryStatus("error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handlePredict = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -78,7 +101,13 @@ export function TitanicSection() {
       </ol>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {SUMMARY_STATS.map(({ label, value }) => (
+        {summaryStatus === "loading" && (
+          <p role="status" className="col-span-full text-sm text-muted-foreground">요약 통계를 불러오는 중입니다.</p>
+        )}
+        {summaryStatus === "error" && (
+          <p role="alert" className="col-span-full text-sm text-muted-foreground">요약 통계를 불러오지 못했습니다.</p>
+        )}
+        {summaryStats.map(({ label, value }) => (
           <div key={label} className="rounded-xl border border-border p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-2 text-2xl font-bold">{value}</p>
