@@ -1,10 +1,12 @@
 import "./index.css";
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { House, Search, UserRound } from "lucide-react";
 import { LoginForm } from "./LoginForm";
 import { Button } from "@/components/ui/button";
 import { Chat } from "./Chat";
+import { RemoteControl } from "./RemoteControl";
+import titanicIcon from "./assets/titanic-icon.png";
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -15,6 +17,17 @@ function App() {
     window.addEventListener("popstate", syncPath);
     return () => window.removeEventListener("popstate", syncPath);
   }, []);
+
+  const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (path !== targetPath) window.history.pushState(null, "", targetPath);
+    setPath(targetPath);
+  };
+
+  if (path === "/titanic") {
+    return <main className="min-h-dvh bg-background" />;
+  }
 
   if (!loggedIn && path === "/login") {
     return (
@@ -27,30 +40,30 @@ function App() {
   }
 
   return (
-    <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] pt-2 pb-6 font-sans md:w-[70%]">
+    <>
+      <RemoteControl />
+      <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] pt-2 pb-6 pl-20 font-sans md:w-[70%] md:pl-0">
       <header className="flex items-center justify-between">
-        <Button asChild variant="ghost" size="icon">
-          <a href="/" aria-label="내비서 홈" onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            if (path !== "/") window.history.pushState(null, "", "/");
-            setPath("/");
-          }}>
-            <House className="size-7" aria-hidden="true" /> 내비서
-          </a>
-        </Button>
+        <div className="flex items-center gap-4">
+          <Button asChild variant="ghost" size="icon" className="w-auto px-2">
+            <a href="/" aria-label="내비서 홈" onClick={(event) => handleNavigate(event, "/")}>
+              <House className="size-7" aria-hidden="true" /> 내비서
+            </a>
+          </Button>
+          <Button asChild variant="ghost" className="px-2">
+            <a href="/titanic" onClick={(event) => handleNavigate(event, "/titanic")}>
+              <img src={titanicIcon} alt="" aria-hidden="true" className="size-7 shrink-0 dark:invert" />
+              타이타닉
+            </a>
+          </Button>
+        </div>
         <div className="flex items-center gap-4">
           <UserRound className="size-7" aria-hidden="true" />
           {loggedIn ? (
             <Button variant="outline" onClick={() => setLoggedIn(false)}>로그아웃</Button>
           ) : (
             <Button asChild variant="outline">
-              <a href="/login" onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                window.history.pushState(null, "", "/login");
-                setPath("/login");
-              }}>로그인</a>
+              <a href="/login" onClick={(event) => handleNavigate(event, "/login")}>로그인</a>
             </Button>
           )}
         </div>
@@ -93,6 +106,7 @@ function App() {
         </aside>
       </div>
     </main>
+    </>
   );
 }
 
