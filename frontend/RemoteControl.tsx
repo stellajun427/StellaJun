@@ -163,6 +163,11 @@ const TOOL_GROUPS: ToolGroup[] = [
         ),
       },
       {
+        name: "Next.js",
+        href: "https://nextjs.org/",
+        icon: <CodeXml className="size-5" aria-hidden="true" />,
+      },
+      {
         name: "Neon",
         href: "https://neon.tech",
         icon: (
