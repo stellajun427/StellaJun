@@ -25,7 +25,7 @@ export function Navigation({
     <>
       <RemoteControl />
       <header className="mx-auto flex w-[calc(100%-2rem)] max-w-[70rem] items-center justify-between py-2 pl-20 font-sans md:w-[70%] md:pl-0">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:gap-x-4">
           <Button asChild variant="ghost" size="icon" className="w-auto px-2">
             <a
               href="/"
@@ -44,6 +44,16 @@ export function Navigation({
             >
               <img src={titanicIcon} alt="" aria-hidden="true" className="size-7 shrink-0 dark:invert" />
               타이타닉
+            </a>
+          </Button>
+          <Button asChild variant="ghost" className="px-2">
+            <a
+              href="/saju"
+              aria-current={currentPath === "/saju" ? "page" : undefined}
+              onClick={(event) => onNavigate(event, "/saju")}
+            >
+              <span aria-hidden="true" className="text-[1.75rem] leading-none">☯︎</span>
+              사주풀이
             </a>
           </Button>
         </div>

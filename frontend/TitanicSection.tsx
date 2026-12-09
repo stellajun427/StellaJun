@@ -110,7 +110,7 @@ export function TitanicSection() {
         {summaryStats.map(({ label, value }) => (
           <div key={label} className="rounded-xl border border-border p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="mt-2 text-2xl font-bold">{value}</p>
+            <p className="mt-2 text-2xl font-bold">{value}{label === "학습 데이터 생존율" && "%"}</p>
           </div>
         ))}
       </div>
