@@ -17,6 +17,12 @@ class TitanicService():
         return train_data
 
     @staticmethod
+    def predict_survival(*, gender: str, age: float, cabin_class: str) -> bool:
+        if gender == "여성":
+            return cabin_class != "3등석" or age < 40
+        return age <= 12 and cabin_class != "3등석"
+
+    @staticmethod
     def get_summary_stats() -> dict[str, int | float]:
         train_data = TitanicService.extract_train_data()
         train_count = len(train_data)

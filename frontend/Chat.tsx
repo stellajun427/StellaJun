@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { api } from "./api";
+
 type Message = { role: string; text: string };
 
 type ChatResponse = { answer: string };
@@ -29,14 +31,7 @@ export function Chat() {
     setSending(true);
 
     try {
-      const response = await fetch("http://127.0.0.1:8080/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
-      });
-      if (!response.ok) throw new Error("요청 실패");
-
-      const { answer }: ChatResponse = await response.json();
+      const { answer } = await api<ChatResponse>("/chat", { question: text });
       setMessages((previous) => [
         ...previous,
         { role: "내비서", text: answer },

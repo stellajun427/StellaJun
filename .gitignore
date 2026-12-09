@@ -1,7 +1,5 @@
-# Vite / React
+# Node.js
 node_modules/
-dist/
-.vite/
 
 # Python / FastAPI
 __pycache__/
@@ -16,3 +14,8 @@ venv/
 
 # Vercel 로컬 설정
 .vercel/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo

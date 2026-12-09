@@ -1,4 +1,5 @@
-import type { MouseEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { House, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RemoteControl } from "./RemoteControl";
@@ -9,7 +10,6 @@ type NavigationProps = {
   loggedIn: boolean;
   theme: "dark" | "light";
   onLogout: () => void;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => void;
   onToggleTheme: () => void;
 };
 
@@ -18,7 +18,6 @@ export function Navigation({
   loggedIn,
   theme,
   onLogout,
-  onNavigate,
   onToggleTheme,
 }: NavigationProps) {
   return (
@@ -27,34 +26,31 @@ export function Navigation({
       <header className="mx-auto flex w-[calc(100%-2rem)] max-w-[70rem] items-center justify-between py-2 pl-20 font-sans md:w-[70%] md:pl-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:gap-x-4">
           <Button asChild variant="ghost" size="icon" className="w-auto px-2">
-            <a
+            <Link
               href="/"
               aria-label="내비서 홈"
               aria-current={currentPath === "/" ? "page" : undefined}
-              onClick={(event) => onNavigate(event, "/")}
             >
               <House className="size-7" aria-hidden="true" /> 내비서
-            </a>
+            </Link>
           </Button>
           <Button asChild variant="ghost" className="px-2">
-            <a
+            <Link
               href="/titanic"
               aria-current={currentPath === "/titanic" ? "page" : undefined}
-              onClick={(event) => onNavigate(event, "/titanic")}
             >
-              <img src={titanicIcon} alt="" aria-hidden="true" className="size-7 shrink-0 dark:invert" />
+              <Image src={titanicIcon} alt="" aria-hidden="true" className="size-7 shrink-0 dark:invert" />
               타이타닉
-            </a>
+            </Link>
           </Button>
           <Button asChild variant="ghost" className="px-2">
-            <a
+            <Link
               href="/saju"
               aria-current={currentPath === "/saju" ? "page" : undefined}
-              onClick={(event) => onNavigate(event, "/saju")}
             >
               <span aria-hidden="true" className="text-[1.75rem] leading-none">☯︎</span>
               사주풀이
-            </a>
+            </Link>
           </Button>
         </div>
         <div className="flex items-center gap-3">
@@ -63,13 +59,12 @@ export function Navigation({
             <Button variant="outline" onClick={onLogout}>로그아웃</Button>
           ) : (
             <Button asChild variant="outline">
-              <a
+              <Link
                 href="/login"
                 aria-current={currentPath === "/login" ? "page" : undefined}
-                onClick={(event) => onNavigate(event, "/login")}
               >
                 로그인
-              </a>
+              </Link>
             </Button>
           )}
           <Button

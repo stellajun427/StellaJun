@@ -1,4 +1,7 @@
+from typing import Literal
+
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 
 from ..service.titanic_service import TitanicService
 
@@ -16,3 +19,16 @@ def get_titanic() -> dict[str, list[dict[str, str | int | float]]]:
             {"label": "학습 데이터 생존율", "value": stats["survival_rate"]},
         ],
     }
+
+class TitanicPredictionRequest(BaseModel):
+    gender: Literal["여성", "남성"]
+    age: float = Field(ge=0, le=120, allow_inf_nan=False)
+    cabin_class: Literal["1등석", "2등석", "3등석"]
+
+
+@router.post("/titanic/predict")
+def predict_titanic(data: TitanicPredictionRequest) -> dict[str, bool]:
+    survived = TitanicService.predict_survival(
+        gender=data.gender, age=data.age, cabin_class=data.cabin_class
+    )
+    return {"survived": survived}

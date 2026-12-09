@@ -1,3 +1,6 @@
+"use client";
+
+import Image from "next/image";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,24 +24,13 @@ const MODEL_SCORES = [
 
 type SummaryStat = { label: string; value: number };
 
-type Gender = "여성" | "남성";
-type CabinClass = "1등석" | "2등석" | "3등석";
-
-function predictDummySurvival(gender: Gender, age: number, cabinClass: CabinClass): "생존" | "사망" {
-  if (gender === "여성") {
-    return cabinClass === "3등석" && age >= 40 ? "사망" : "생존";
-  }
-  if (age <= 12 && cabinClass !== "3등석") {
-    return "생존";
-  }
-  return "사망";
-}
-
 export function TitanicSection() {
-  const [gender, setGender] = useState<Gender>("여성");
+  const [gender, setGender] = useState("여성");
   const [age, setAge] = useState("25");
-  const [cabinClass, setCabinClass] = useState<CabinClass>("1등석");
-  const [prediction, setPrediction] = useState<"생존" | "사망">("생존");
+  const [cabinClass, setCabinClass] = useState("1등석");
+  const [prediction, setPrediction] = useState<boolean | null>(null);
+  const [predicting, setPredicting] = useState(false);
+  const [predictionError, setPredictionError] = useState("");
 
   const [summaryStats, setSummaryStats] = useState<SummaryStat[]>([]);
   const [summaryStatus, setSummaryStatus] = useState<"loading" | "loaded" | "error">("loading");
@@ -67,11 +59,28 @@ export function TitanicSection() {
     };
   }, []);
 
-  const handlePredict = (event: FormEvent<HTMLFormElement>) => {
+  const handlePredict = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const parsedAge = Number(age);
-    const safeAge = Number.isFinite(parsedAge) && parsedAge >= 0 ? parsedAge : 25;
-    setPrediction(predictDummySurvival(gender, safeAge, cabinClass));
+    if (predicting) return;
+
+    setPrediction(null);
+    setPredictionError("");
+    setPredicting(true);
+    try {
+      const result = await api<{ survived: boolean }>("/titanic/predict", {
+        gender,
+        age: Number(age),
+        cabin_class: cabinClass,
+      });
+      if (typeof result?.survived !== "boolean") {
+        throw new Error("예측 응답이 올바르지 않습니다.");
+      }
+      setPrediction(result.survived);
+    } catch (error) {
+      setPredictionError(error instanceof Error ? error.message : "생존 예측에 실패했습니다.");
+    } finally {
+      setPredicting(false);
+    }
   };
 
   return (
@@ -81,7 +90,7 @@ export function TitanicSection() {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-3">
-          <img src={titanicIcon} alt="" aria-hidden="true" className="size-8 shrink-0 dark:invert" />
+          <Image src={titanicIcon} alt="" aria-hidden="true" className="size-8 shrink-0 dark:invert" />
           <div>
             <h1 className="text-xl font-bold tracking-tight">타이타닉 생존자 예측</h1>
             <p className="text-xs text-muted-foreground">Titanic · Machine Learning Project</p>
@@ -148,7 +157,7 @@ export function TitanicSection() {
               <select
                 id="titanic-gender"
                 value={gender}
-                onChange={(event) => setGender(event.target.value as Gender)}
+                onChange={(event) => setGender(event.target.value)}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <option value="여성">여성</option>
@@ -174,7 +183,7 @@ export function TitanicSection() {
               <select
                 id="titanic-cabin"
                 value={cabinClass}
-                onChange={(event) => setCabinClass(event.target.value as CabinClass)}
+                onChange={(event) => setCabinClass(event.target.value)}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <option value="1등석">1등석</option>
@@ -185,22 +194,22 @@ export function TitanicSection() {
 
             <Button
               type="submit"
+              disabled={predicting}
               className="mt-1 h-10 w-full cursor-pointer bg-slate-700 text-white hover:bg-slate-600"
             >
-              생존 예측하기
+              {predicting ? "예측 중…" : "생존 예측하기"}
             </Button>
           </div>
 
-          <div className="mt-4 rounded-xl border border-border p-4 text-center">
-            <p className="text-xs text-muted-foreground">예측 결과 예시</p>
-            <p
-              className={`mt-1 text-2xl font-bold ${
-                prediction === "생존" ? "text-emerald-500" : "text-rose-500"
-              }`}
-            >
-              {prediction}
-            </p>
-          </div>
+          {predictionError && <p role="alert" className="mt-4 text-sm text-destructive">{predictionError}</p>}
+          {prediction !== null && (
+            <div role="status" className="mt-4 rounded-xl border border-border p-4 text-center">
+              <p className="text-xs text-muted-foreground">예측 결과 예시</p>
+              <p className={`mt-1 text-2xl font-bold ${prediction ? "text-emerald-500" : "text-rose-500"}`}>
+                {prediction ? "생존" : "사망"}
+              </p>
+            </div>
+          )}
         </form>
       </div>
     </section>

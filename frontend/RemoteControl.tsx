@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Bot, CodeXml } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -235,7 +236,7 @@ const TOOL_GROUPS: ToolGroup[] = [
         name: "Langcook",
         href: "https://langcook.com/",
         icon: (
-          <img
+          <Image
             src={langcookIcon}
             alt=""
             aria-hidden="true"
