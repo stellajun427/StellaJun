@@ -4,6 +4,7 @@ import "../index.css";
 import { AppShell } from "./AppShell";
 
 export const metadata: Metadata = {
+  icons: { icon: "/logo/logo.png" },
   title: "내비서",
 };
 
