@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "./api";
 
+const SAJU_API_URL = process.env.NEXT_PUBLIC_SAJU_API_URL?.trim()
+  || (process.env.NODE_ENV === "production" ? "https://saju.stellajun.com" : undefined);
+
 const PILLARS = [
   { key: "year", label: "연주" },
   { key: "month", label: "월주" },
@@ -32,7 +35,7 @@ export function SajuSection() {
     setResult(null);
     setError("");
     try {
-      setResult(await api<SajuResult>("/saju", { birth_date: birthDate, birth_time: birthTime }));
+      setResult(await api<SajuResult>("/saju", { birth_date: birthDate, birth_time: birthTime }, SAJU_API_URL));
     } catch (error) {
       setError(error instanceof Error ? error.message : "사주를 불러오지 못했습니다.");
     } finally {

@@ -29,7 +29,7 @@ print("SUPABASE_KEY 설정:", bool(
 
 app = FastAPI()
 app.include_router(titanic_router)
-FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173"]
+FRONTEND_ORIGINS = ["http://127.0.0.1:5173", "http://localhost:5173", "https://stellajun.com", "https://www.stellajun.com"]
 COOKIE = "naebiseo_access"
 app.add_middleware(
     CORSMiddleware,
