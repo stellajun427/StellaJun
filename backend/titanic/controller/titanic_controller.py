@@ -32,3 +32,19 @@ def predict_titanic(data: TitanicPredictionRequest) -> dict[str, bool]:
         gender=data.gender, age=data.age, cabin_class=data.cabin_class
     )
     return {"survived": survived}
+
+@router.get("/titanic")
+def get_titanic()->dict[str, int | float]:
+    return TitanicService().extract_train_data()
+
+@router.get("/titanic/train")
+def get_train_passengers():
+    return None
+
+@router.get("/titanic/test")
+def get_test_passengers():
+    return None
+
+@router.get("/titanic/survivors")
+def get_survivors():
+    return None

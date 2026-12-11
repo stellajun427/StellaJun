@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "./api";
+import { titanicDataPages } from "./app/titanic/data/routes";
 import titanicIcon from "./assets/titanic-icon.png";
 
 const PIPELINE_STEPS = [
@@ -117,10 +119,10 @@ export function TitanicSection() {
           <p role="alert" className="col-span-full text-sm text-muted-foreground">요약 통계를 불러오지 못했습니다.</p>
         )}
         {summaryStats.map(({ label, value }) => (
-          <div key={label} className="rounded-xl border border-border p-4">
+          <Link href={titanicDataPages[label] ? `/titanic/data/${titanicDataPages[label]}` : "/titanic/data"} key={label} className="rounded-xl border border-border p-4 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-2 text-2xl font-bold">{value}{label === "학습 데이터 생존율" && "%"}</p>
-          </div>
+          </Link>
         ))}
       </div>
 
