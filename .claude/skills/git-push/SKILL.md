@@ -1,6 +1,7 @@
 ---
 name: git-push
 description: 커밋할 변경을 확인하고 스테이징한 뒤, 변경에 맞는 커밋 메시지를 생성해 커밋하고 GitHub에 푸시한다.
+disable-model-invocation: true
 ---
 
 ## 필수 규칙 (MUST)

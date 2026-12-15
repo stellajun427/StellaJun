@@ -4,7 +4,7 @@ import titanicHero from "../../assets/titanic-hero.jpg";
 
 export default function TitanicPage() {
   return (
-    <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] flex-1 pt-4 pb-6 pl-20 md:w-[70%] md:pl-0">
+    <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] flex-1 pt-4 pb-6 md:w-[70%]">
       <section aria-label="타이타닉 히어로" className="overflow-hidden rounded-2xl border border-current">
         <Image
           src={titanicHero}

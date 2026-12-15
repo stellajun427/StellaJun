@@ -26,6 +26,107 @@ const MODEL_SCORES = [
 
 type SummaryStat = { label: string; value: number };
 
+const FEATURES = [
+  ["PassengerId", "승객 번호", "정수", "명목"],
+  ["Pclass", "객실 등급", "정수", "서열"],
+  ["Name", "이름", "문자열", "명목"],
+  ["Sex", "성별", "문자열", "명목"],
+  ["Age", "나이", "실수", "비율"],
+  ["SibSp", "동승 형제자매·배우자 수", "정수", "비율"],
+  ["Parch", "동승 부모·자녀 수", "정수", "비율"],
+  ["Ticket", "승선권 번호", "문자열", "명목"],
+  ["Fare", "운임", "실수", "비율"],
+  ["Cabin", "객실 번호", "문자열", "명목"],
+  ["Embarked", "승선 항구", "문자열", "명목"],
+] as const;
+
+type FeatureStat = { missing: number; missing_rate: number; outliers: number | null };
+const selectStyle = "h-9 rounded-md border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring";
+
+function FeatureTable({ stats }: { stats: Record<string, FeatureStat> }) {
+  const [excluded, setExcluded] = useState<string[]>(["PassengerId"]);
+  const [methods, setMethods] = useState<Record<string, string>>({});
+  const [usage, setUsage] = useState("전체");
+  const [method, setMethod] = useState("");
+  const rows = FEATURES.map(([key, label, type, scale]) => {
+    const stat = stats[key];
+    const numeric = scale === "비율";
+    const options = ["미정", "그대로 유지"];
+    if (stat.missing) {
+      options.push("결측 행 제외", "최빈값 대체");
+      if (numeric) options.push("평균값 대체", "중앙값 대체");
+    }
+    if (stat.outliers) options.push("이상치 경계값 처리", "이상치 행 제외");
+    if (numeric) options.push("표준화");
+    else options.push("원핫 인코딩");
+    return { key, label, type, scale, stat, options, enabled: !excluded.includes(key), choice: methods[key] ?? "미정" };
+  });
+  const visible = rows.filter(({ enabled, choice }) =>
+    (usage === "전체" || enabled === (usage === "사용")) && (!method || method === choice)
+  );
+
+  return (
+    <section aria-label="피처 엔지니어링" className="mt-4 overflow-hidden rounded-xl border">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <h2 className="font-bold">피처 엔지니어링
+          <span className="ml-2 text-xs font-medium text-muted-foreground">사용 {rows.length - excluded.length} / {rows.length}</span>
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="사용 여부 필터" className={selectStyle} value={usage} onChange={e => setUsage(e.target.value)}>
+            <option value="전체">사용 여부 전체</option>
+            <option>사용</option>
+            <option>미사용</option>
+          </select>
+          <select aria-label="처리 방법 필터" className={selectStyle} value={method} onChange={e => setMethod(e.target.value)}>
+            <option value="">처리 방법 전체</option>
+            {Array.from(new Set(rows.flatMap(row => row.options))).map(item => <option key={item}>{item}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table aria-label="학습 데이터 피처" className="w-full whitespace-nowrap text-left text-sm tabular-nums [&_td]:px-3 [&_th]:px-3 [&_th]:py-2">
+          <thead className="bg-muted text-xs text-muted-foreground">
+            <tr>
+              <th>사용</th><th>피처</th><th>자료형</th><th>측정 척도</th>
+              <th className="text-right">결측 건수</th><th className="text-right">결측률</th>
+              <th className="text-right">이상치 후보</th><th>처리 방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(({ key, label, type, scale, enabled, stat, choice, options }) => (
+              <tr key={key} className={enabled ? "border-t hover:bg-muted/40" : "border-t bg-muted/40 text-muted-foreground"}>
+                <td className="text-center">
+                  <input type="checkbox" className="size-4 cursor-pointer accent-primary" aria-label={label + " 사용"}
+                    checked={enabled} onChange={() => setExcluded(prev => enabled ? [...prev, key] : prev.filter(id => id !== key))} />
+                </td>
+                <th scope="row" className="font-medium">{label}<span className="block text-xs font-normal text-muted-foreground">{key}</span></th>
+                <td>{type}</td><td>{scale}</td>
+                <td className="text-right">{stat.missing}건</td>
+                <td className="text-right">{stat.missing_rate.toFixed(2)}%</td>
+                <td className="text-right">{stat.outliers === null ? "—" : stat.outliers + "건"}</td>
+                <td>
+                  <select aria-label={label + " 처리 방법"} className={selectStyle + " w-full disabled:opacity-50"}
+                    disabled={!enabled} value={choice} onChange={e => setMethods({ ...methods, [key]: e.target.value })}>
+                    {options.map(item => <option key={item}>{item}</option>)}
+                  </select>
+                </td>
+              </tr>
+            ))}
+            {!visible.length && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">필터에 맞는 피처가 없습니다.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-col gap-3 border-t p-4 md:flex-row md:items-center md:justify-between">
+        <p className="text-xs leading-5 text-muted-foreground">
+          학습 데이터 기준 · 이상치 후보는 Q1 − 1.5×IQR부터 Q3 + 1.5×IQR까지의 범위를 벗어난 값입니다. — 표시는 미산정입니다.
+          <br />생존 여부는 예측 대상입니다. 선택한 방법은 이 화면에서만 유지되며 학습 데이터에는 적용되지 않습니다.
+        </p>
+        <Button type="button" disabled>전처리 적용</Button>
+      </div>
+    </section>
+  );
+}
+
 export function TitanicSection() {
   const [gender, setGender] = useState("여성");
   const [age, setAge] = useState("25");
@@ -35,10 +136,24 @@ export function TitanicSection() {
   const [predictionError, setPredictionError] = useState("");
 
   const [summaryStats, setSummaryStats] = useState<SummaryStat[]>([]);
+  const [features, setFeatures] = useState<Record<string, FeatureStat> | null>();
   const [summaryStatus, setSummaryStatus] = useState<"loading" | "loaded" | "error">("loading");
 
   useEffect(() => {
     let active = true;
+
+    api<Record<string, FeatureStat>>("/titanic/features")
+      .then(data => {
+        if (!FEATURES.every(([key]) => {
+          const stat = data[key];
+          return Number.isInteger(stat?.missing) && Number.isFinite(stat.missing_rate)
+            && (stat.outliers === null || Number.isInteger(stat.outliers));
+        })) throw new Error("Invalid Titanic feature response");
+        if (active) setFeatures(data);
+      })
+      .catch(() => {
+        if (active) setFeatures(null);
+      });
 
     api<{ summary_stats: SummaryStat[] }>("/titanic")
       .then(({ summary_stats }) => {
@@ -125,6 +240,12 @@ export function TitanicSection() {
           </Link>
         ))}
       </div>
+
+      {features ? <FeatureTable stats={features} /> : (
+        <p className="mt-4 text-sm text-muted-foreground" role={features === null ? "alert" : "status"}>
+          {features === null ? "피처 통계를 불러오지 못했습니다." : "피처 통계를 불러오는 중입니다."}
+        </p>
+      )}
 
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-border p-5">

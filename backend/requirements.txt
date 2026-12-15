@@ -1,4 +1,5 @@
 fastapi
+python-multipart
 uvicorn
 supabase
 python-dotenv
@@ -6,3 +7,4 @@ lunar-python
 pandas
 scikit-learn
 seaborn
+xgboost

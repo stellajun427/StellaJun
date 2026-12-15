@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "../index.css";
+import { Footer } from "../Footer";
 import { AppShell } from "./AppShell";
 
 export const metadata: Metadata = {
@@ -11,7 +12,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" className="dark">
-      <body><AppShell>{children}</AppShell></body>
+      <body>
+        <AppShell>
+          {children}
+          <Footer />
+        </AppShell>
+      </body>
     </html>
   );
 }

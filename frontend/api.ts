@@ -14,7 +14,7 @@ export async function api<T>(path: string, body?: object, apiUrl?: string): Prom
   const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
     method: body ? "POST" : "GET",
     credentials: "include",
-    ...(body && {
+    ...(body instanceof FormData ? { body } : body && {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),

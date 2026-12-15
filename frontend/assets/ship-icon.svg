@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<defs>
+<linearGradient id="silver" x2="1" y2=".5"><stop stop-color="#819bbf"/><stop offset=".4" stop-color="white"/><stop offset=".8" stop-color="#cbdaf3"/><stop offset="1" stop-color="#7386a8"/></linearGradient>
+<linearGradient id="blue" x2=".6" y2="1"><stop stop-color="#70b9fc"/><stop offset=".45" stop-color="#2053a8"/><stop offset="1" stop-color="#091b49"/></linearGradient>
+</defs>
+<ellipse cx="16" cy="28" rx="12" ry="1.6" fill="#34517e" opacity=".14"/>
+<path d="M22 17V3" stroke="#233e6e"/><path d="M22 3l8 2-8 2" fill="url(#blue)"/>
+<g transform="rotate(-14 16 18)">
+<path d="M8 16v-6h3v6m2 0V9h3v7m2 0V9h3v7" fill="url(#blue)"/>
+<path d="M5 20v-5h8v-2h10l3 7" fill="url(#silver)" stroke="#89a1c2"/>
+<path d="M7 17h16" stroke="#254989" stroke-dasharray="2 1"/>
+<path d="M2 19h14l13-3-6 10H7Z" fill="url(#blue)"/>
+<path d="M5 21h13l9-3" stroke="white" fill="none" stroke-dasharray="1 2"/>
+</g>
+<path d="M2 25q4-3 8 0t8 0 8 0l5-2M5 28q4-2 8 0t8 0 7-1" stroke="#449ada" stroke-width="1.6" fill="none"/>
+</svg>

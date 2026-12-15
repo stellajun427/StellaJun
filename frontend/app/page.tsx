@@ -3,7 +3,7 @@ import { AuthenticatedChat } from "../components/AuthenticatedChat";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] flex-1 pb-6 pl-20 md:w-[70%] md:pl-0">
+    <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] flex-1 pb-6 md:w-[70%]">
       <div className="mx-auto my-8 flex h-16 items-center gap-2 rounded-2xl border border-current px-4 md:w-[69%]">
         <Search className="size-5 shrink-0" aria-hidden="true" />
         <input type="search" aria-label="검색" placeholder="search" disabled className="w-full min-w-0" />

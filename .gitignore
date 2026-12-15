@@ -19,3 +19,4 @@ venv/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+vault/

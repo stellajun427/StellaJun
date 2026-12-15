@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from ..service.titanic_service import TitanicService
+from ..service.extract_service import TitanicService
 
 router = APIRouter()
 
@@ -19,6 +19,11 @@ def get_titanic() -> dict[str, list[dict[str, str | int | float]]]:
             {"label": "학습 데이터 생존율", "value": stats["survival_rate"]},
         ],
     }
+
+@router.get("/titanic/features")
+def get_titanic_features() -> dict[str, dict[str, int | float | None]]:
+    return TitanicService.get_feature_stats()
+
 
 class TitanicPredictionRequest(BaseModel):
     gender: Literal["여성", "남성"]

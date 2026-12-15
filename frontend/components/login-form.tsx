@@ -51,7 +51,7 @@ export function LoginForm() {
   if (loggedIn) return null;
 
   return (
-    <main className="grid flex-1 place-items-center bg-muted/40 py-5 pr-5 pl-[5.5rem] md:pl-5 dark:bg-background">
+    <main className="grid flex-1 place-items-center bg-muted/40 p-5 dark:bg-background">
       <Card className="w-full max-w-[380px] rounded-2xl">
         <CardHeader>
           <h1 className="text-2xl font-bold">내비서 로그인</h1>
