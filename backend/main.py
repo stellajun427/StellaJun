@@ -9,9 +9,11 @@ from pydantic import BaseModel
 from supabase import create_client
 
 if __package__:
+    from .cctv.controller.cctv_controller import router as cctv_router
     from .launcher.feature.controller.feature_controller import router as feature_router
     from .titanic.controller.titanic_controller import router as titanic_router
 else:
+    from cctv.controller.cctv_controller import router as cctv_router
     from launcher.feature.controller.feature_controller import router as feature_router
     from titanic.controller.titanic_controller import router as titanic_router
 
@@ -19,6 +21,7 @@ try:
     from supabase_auth.errors import AuthApiError
 except ImportError:
     from gotrue.errors import AuthApiError
+
 
 load_dotenv(dotenv_path=Path(__file__).resolve().parent / ".env")
 print("ENV 경로:", Path(__file__).resolve().parent / ".env")
@@ -31,6 +34,7 @@ print("SUPABASE_KEY 설정:", bool(
 app = FastAPI()
 app.include_router(feature_router)
 app.include_router(titanic_router)
+app.include_router(cctv_router)
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173",
                     "http://localhost:5173",
                     "https://stellajun.com",

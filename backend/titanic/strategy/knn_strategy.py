@@ -1,6 +1,6 @@
 from sklearn.neighbors import KNeighborsClassifier
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 class KNNStrategy(LearningStrategy):
     name = "KNN"

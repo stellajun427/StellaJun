@@ -1,9 +1,9 @@
 from sklearn.naive_bayes import GaussianNB
 
-from backend.titanic.strategy.learning_strategy import LearningStrategy
+from .learning_strategy import LearningStrategy
 
 class NaiveBayesStrategy(LearningStrategy):
     name = "NaiveBayes"
 
     def create_model(self):
-        return GaussianNB()
+        return GaussianNB(var_smoothing=1e-2)  # Rare one-hot columns need extra variance smoothing.

@@ -30,6 +30,33 @@ class TitanicModel:
         self.cabin = cabin
         self.embarked = embarked
 
+    @classmethod
+    def from_row(cls, row: dict[str, str]) -> "TitanicModel":
+        return cls(
+            passenger_id=row["PassengerId"],
+            survived=row.get("Survived"),
+            pclass=row["Pclass"],
+            name=row["Name"],
+            gender=row["Sex"],
+            age=row["Age"],
+            sib_sp=row["SibSp"],
+            parch=row["Parch"],
+            ticket=row["Ticket"],
+            fare=row["Fare"],
+            cabin=row["Cabin"],
+            embarked=row["Embarked"],
+        )
+
+    def to_features(self) -> dict[str, int | float]:
+        return {
+            "Gender": self.encode_gender(),
+            "Title": self.encode_title(),
+            "Embarked": self.encode_embarked(),
+            "Pclass": int(self.pclass),
+            "AgeGroup": self.encode_age(),
+            "Fare": float(self.fare) if self.fare not in (None, "") else float("nan"),
+        }
+
     def encode_gender(self) -> int:
         if self.gender == "male":
             return 1

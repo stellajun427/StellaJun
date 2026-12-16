@@ -1,139 +1,126 @@
-from pathlib import Path
 import csv
+from functools import lru_cache
+from pathlib import Path
 
 import pandas as pd
 
-from ..model.titanic_model import TitanicModel
-from .extract_service import read_train, read_csv
-
-from ..strategy.learning_strategy import LearningStrategy
-from ..strategy.decision_tree_strategy import DecisionTreeStrategy
-from ..strategy.random_forest_strategy import RandomForestStrategy
-from ..strategy.logistic_regression_strategy import LogisticRegressionStrategy
-from ..strategy.naive_bayes_strategy import NaiveBayesStrategy
-from ..strategy.support_vector_machine_strategy import SVMStrategy
-from ..strategy.xgboost_strategy import XGBoostStrategy
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+TRAIN_COLUMNS = [
+    "PassengerId", "Survived", "Pclass", "Name", "Sex", "Age",
+    "SibSp", "Parch", "Ticket", "Fare", "Cabin", "Embarked",
+]
+LABEL_COLUMN = "Survived"
+OUTLIER_COLUMNS = ["Age", "Fare"]
+DTYPE_NAMES = {"i": "정수", "f": "실수"}
 
 
-class TitanicService:
-    """Context: organizes the workflow and delegates algorithms to strategies."""
+def read_csv(filename: str) -> list[dict[str, str]]:
+    with (DATA_DIR / filename).open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
 
-    FEATURE_COLUMNS = [
-        "Pclass", "Gender", "Title", "AgeGroup", "FareBand", "Embarked",
-    ]
 
-    def __init__(self):
-        self.train: pd.DataFrame | None = None
-        self.label: pd.Series | None = None
-        self.test: pd.DataFrame | None = None
-        self.test_ids: list[int] = []
+def read_train() -> list[dict[str, str]]:
+    return read_csv("train.csv")
 
-        self.strategy: LearningStrategy | None = None
-        self.estimator = None
-        self.predictions: list[int] | None = None
 
-        self.strategies = [
-            DecisionTreeStrategy(),
-            RandomForestStrategy(),
-            LogisticRegressionStrategy(),
-            NaiveBayesStrategy(),
-            SVMStrategy(),
-            XGBoostStrategy(),
-        ]
+@lru_cache(maxsize=1)
+def _train_frame() -> pd.DataFrame:
+    return pd.read_csv(DATA_DIR / "train.csv")
 
-    @staticmethod
-    def encode_row(row: dict[str, str]) -> dict[str, int]:
-        return TitanicModel.from_row(row).to_features()
 
-    def preprocess(self) -> None:
-        """Load CSV files and encode each passenger."""
-        train_rows = read_train()
-        test_rows = read_csv("test.csv")
+def _iqr_bounds(values: pd.Series) -> tuple[float, float]:
+    q1, q3 = values.quantile(0.25), values.quantile(0.75)
+    iqr = q3 - q1
+    return float(q1 - 1.5 * iqr), float(q3 + 1.5 * iqr)
 
-        train = pd.DataFrame(
-            [self.encode_row(row) for row in train_rows],
-            columns=self.FEATURE_COLUMNS,
-        )
-        test = pd.DataFrame(
-            [self.encode_row(row) for row in test_rows],
-            columns=self.FEATURE_COLUMNS,
-        )
-        label = pd.Series(
-            [int(row["Survived"]) for row in train_rows],
-            name="Survived",
-        )
-        test_ids = [int(row["PassengerId"]) for row in test_rows]
 
-        self.train, self.test, self.label, self.test_ids = (
-            train, test, label, test_ids
-        )
-        self.estimator = None
-        self.predictions = None
+def get_summary_stats() -> dict[str, int | float]:
+    train = _train_frame()
+    train_count = len(train)
+    survivor_count = int(train[LABEL_COLUMN].sum())
+    return {
+        "train_count": train_count,
+        "test_count": len(read_csv("test.csv")),
+        "survivor_count": survivor_count,
+        "survival_rate": round(survivor_count / train_count * 100, 1) if train_count else 0,
+    }
 
-    def modeling(self, strategy: LearningStrategy) -> None:
-        """Select or replace the learning strategy."""
-        self.strategy = strategy
-        self.estimator = None
-        self.predictions = None
 
-    def learning(
-        self, strategy: LearningStrategy | None = None
-    ) -> dict[str, float]:
-        """Evaluate one strategy, or all six if none has been selected."""
-        self._require_preprocessed()
+def get_feature_stats() -> list[dict]:
+    train = _train_frame()
+    stats = []
+    for column in TRAIN_COLUMNS:
+        values = train[column]
+        missing = int(values.isna().sum())
+        outliers = None
+        if column in OUTLIER_COLUMNS:
+            present = values.dropna()
+            lower, upper = _iqr_bounds(present)
+            outliers = {
+                "count": int(((present < lower) | (present > upper)).sum()),
+                "lower": round(lower, 4),
+                "upper": round(upper, 4),
+            }
+        stats.append({
+            "key": column,
+            "dtype": DTYPE_NAMES.get(values.dtype.kind, "문자열"),
+            "missing": missing,
+            "missing_rate": round(missing / len(train) * 100, 2),
+            "outliers": outliers,
+        })
+    return stats
 
-        selected = strategy if strategy is not None else self.strategy
-        strategies = [selected] if selected is not None else self.strategies
 
-        return {
-            strategy.name: float(strategy.execute(self.train, self.label))
-            for strategy in strategies
-        }
+def _format_number(value: float) -> str:
+    return f"{round(value, 2):g}"
 
-    def postprocessing(
-        self, strategy: LearningStrategy | None = None
-    ) -> list[int]:
-        """Fit the selected strategy on the full train set and predict."""
-        self._require_preprocessed()
 
-        selected = strategy if strategy is not None else self.strategy
-        if selected is None:
-            raise RuntimeError("modeling()으로 학습 전략을 먼저 선택하세요.")
+def preprocess_train(
+    columns: list[str], age_method: str, pclass_scale: str
+) -> dict:
+    raw = pd.read_csv(DATA_DIR / "train.csv", dtype=str, keep_default_na=False)
+    age = pd.to_numeric(raw["Age"].replace("", None))
+    selected = [column for column in TRAIN_COLUMNS if column in columns or column == LABEL_COLUMN]
+    changed = pd.DataFrame(False, index=raw.index, columns=selected)
+    keep = pd.Series(True, index=raw.index)
+    filled_count = 0
 
-        estimator = selected.create_pipeline()
-        estimator.fit(self.train, self.label)
-        predictions = [int(value) for value in estimator.predict(self.test)]
+    if "Age" in selected and age_method != "유지":
+        if age_method in ("중앙값 대체", "평균값 대체"):
+            fill = age.median() if age_method == "중앙값 대체" else age.mean()
+            missing = age.isna()
+            raw.loc[missing, "Age"] = _format_number(fill)
+            changed.loc[missing, "Age"] = True
+            filled_count = int(missing.sum())
+        elif age_method == "결측 행 제외":
+            keep &= age.notna()
+        elif age_method == "이상치 행 제외":
+            lower, upper = _iqr_bounds(age.dropna())
+            keep &= ~((age < lower) | (age > upper))
 
-        self.strategy = selected
-        self.estimator = estimator
-        self.predictions = predictions
-
-        return predictions
-
-    def submit(
-        self, output_path: str | Path | None = None
-    ) -> list[dict[str, int]]:
-        """Return Kaggle submission data; optionally save it to a local CSV."""
-        if self.predictions is None:
-            raise RuntimeError("postprocessing()을 먼저 실행하세요.")
-
-        rows = [
-            {"PassengerId": passenger_id, "Survived": survived}
-            for passenger_id, survived in zip(self.test_ids, self.predictions)
-        ]
-
-        if output_path is not None:
-            with Path(output_path).open(
-                "w", encoding="utf-8", newline=""
-            ) as file:
-                writer = csv.DictWriter(
-                    file, fieldnames=["PassengerId", "Survived"]
-                )
-                writer.writeheader()
-                writer.writerows(rows)
-
-        return rows
-
-    def _require_preprocessed(self) -> None:
-        if self.train is None or self.test is None or self.label is None:
-            raise RuntimeError("preprocess()를 먼저 실행하세요.")
+    result = raw.loc[keep, selected]
+    changed = changed.loc[keep]
+    scales = {
+        "PassengerId": "명목", "Survived": "명목", "Pclass": pclass_scale,
+        "Name": "명목", "Sex": "명목", "Age": "비율", "SibSp": "비율",
+        "Parch": "비율", "Ticket": "명목", "Fare": "비율", "Cabin": "명목",
+        "Embarked": "명목",
+    }
+    return {
+        "before_count": len(raw),
+        "after_count": len(result),
+        "selected_count": len(selected) - 1,
+        "excluded_count": len(TRAIN_COLUMNS) - len(selected),
+        "filled_count": filled_count,
+        "columns": selected,
+        "scales": [{"column": column, "scale": scales[column]} for column in selected],
+        "rows": [
+            {
+                "values": {column: value or None for column, value in values.items()},
+                "changed": [column for column in selected if flags[column]],
+            }
+            for values, flags in zip(
+                result.to_dict("records"), changed.to_dict("records")
+            )
+        ],
+    }

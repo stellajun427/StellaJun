@@ -1,0 +1,11 @@
+from fastapi import APIRouter
+
+from ..service.{name}_service import {Name}Service
+
+router = APIRouter(prefix="/{name}", tags=["{name}"])
+
+
+@router.get("")
+def get_{name}() -> dict[str, str]:
+    {Name}Service()
+    return {"message": "{name}"}

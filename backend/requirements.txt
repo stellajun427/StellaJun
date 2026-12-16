@@ -8,3 +8,5 @@ pandas
 scikit-learn
 seaborn
 xgboost
+pytest
+python-calamine
