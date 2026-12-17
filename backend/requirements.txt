@@ -6,7 +6,6 @@ python-dotenv
 lunar-python
 pandas
 scikit-learn
-seaborn
-xgboost
-pytest
+xgboost-cpu
 python-calamine
+googlemaps

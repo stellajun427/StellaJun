@@ -41,8 +41,8 @@ export function FileUpload() {
     setSaved("");
     setFile(null);
     const candidate = files[0];
-    if (files.length !== 1 || !/\.(csv|xls)$/i.test(candidate.name)) {
-      setError("CSV 또는 XLS 파일 한 개만 선택하세요.");
+    if (files.length !== 1 || !/\.(csv|xlsx?)$/i.test(candidate.name)) {
+      setError("CSV, XLS 또는 XLSX 파일 한 개만 선택하세요.");
       return;
     }
     if (!candidate.size) {
@@ -59,8 +59,8 @@ export function FileUpload() {
         ref={input}
         hidden
         type="file"
-        accept=".csv,.xls"
-        aria-label="CSV 또는 XLS 데이터 파일"
+        accept=".csv,.xls,.xlsx"
+        aria-label="CSV, XLS 또는 XLSX 데이터 파일"
         onChange={event => {
           const field = event.currentTarget;
           if (field.files?.length) selectFile(field.files);
@@ -89,7 +89,7 @@ export function FileUpload() {
         <span className="grid size-14 place-items-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
           <CloudUpload className="size-7" aria-hidden="true" />
         </span>
-        <p className="mt-4 font-medium">CSV 또는 XLS 파일을 여기에 끌어다 놓으세요</p>
+        <p className="mt-4 font-medium">CSV, XLS 또는 XLSX 파일을 여기에 끌어다 놓으세요</p>
         <Button type="button" disabled={uploading} className="mt-5 cursor-pointer" onClick={() => input.current?.click()}>
           {file ? "다른 파일 선택" : "파일 선택"}
         </Button>

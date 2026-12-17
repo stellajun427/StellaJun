@@ -19,11 +19,11 @@ def upload_feature(file: UploadFile) -> dict[str, str | int]:
     path = PureWindowsPath(filename)
     if (
         path.name != filename
-        or path.suffix.lower() not in {".csv", ".xls"}
+        or path.suffix.lower() not in {".csv", ".xls", ".xlsx"}
         or (ntpath.isreserved(filename) if hasattr(ntpath, "isreserved") else path.is_reserved())
         or any(char in '<>:"|?*' or ord(char) < 32 for char in filename)
     ):
-        raise HTTPException(400, "올바른 CSV 또는 XLS 파일 이름을 사용하세요.")
+        raise HTTPException(400, "올바른 CSV, XLS 또는 XLSX 파일 이름을 사용하세요.")
     if not file.size:
         raise HTTPException(400, "빈 파일은 업로드할 수 없습니다.")
 

@@ -9,7 +9,7 @@ export default function FeaturesPage() {
       <div className="mx-auto max-w-3xl">
         <h1 className="text-2xl font-bold tracking-tight">피처 작업</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          분석할 데이터를 CSV 또는 XLS 파일로 준비하세요. 첫 행에는 각 피처의 이름을 입력하세요.
+          분석할 데이터를 CSV, XLS 또는 XLSX 파일로 준비하세요. 첫 행에는 각 피처의 이름을 입력하세요.
         </p>
         <Card className="mt-6 rounded-2xl">
           <CardContent>

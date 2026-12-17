@@ -9,11 +9,11 @@ from pydantic import BaseModel
 from supabase import create_client
 
 if __package__:
-    from .cctv.controller.cctv_controller import router as cctv_router
+    from .seoul.controller.cctv_controller import router as cctv_router
     from .launcher.feature.controller.feature_controller import router as feature_router
     from .titanic.controller.titanic_controller import router as titanic_router
 else:
-    from cctv.controller.cctv_controller import router as cctv_router
+    from seoul.controller.cctv_controller import router as cctv_router
     from launcher.feature.controller.feature_controller import router as feature_router
     from titanic.controller.titanic_controller import router as titanic_router
 
