@@ -4,14 +4,17 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, body?: object, apiUrl?: string): Promise<T> {
+export function apiBaseUrl(apiUrl?: string): string {
   const configuredUrl = apiUrl?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim();
   const baseUrl = configuredUrl || (process.env.NODE_ENV === "development"
     ? `http://${window.location.hostname}:8080`
     : undefined);
   if (!baseUrl) throw new Error("백엔드 API 주소가 설정되지 않았습니다.");
+  return baseUrl.replace(/\/+$/, "");
+}
 
-  const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
+export async function api<T>(path: string, body?: object, apiUrl?: string): Promise<T> {
+  const response = await fetch(`${apiBaseUrl(apiUrl)}${path}`, {
     method: body ? "POST" : "GET",
     credentials: "include",
     ...(body instanceof FormData ? { body } : body && {

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api } from "@/api";
+import { api, apiBaseUrl } from "@/api";
 import { useAppStore } from "@/lib/app-store";
 
 type LoginResponse = {
@@ -24,6 +24,35 @@ export function LoginForm() {
   useEffect(() => {
     if (loggedIn) router.replace("/");
   }, [loggedIn, router]);
+
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("google");
+    if (!result) return;
+    window.history.replaceState(null, "", window.location.pathname);
+
+    async function finishGoogleLogin() {
+      try {
+        if (result !== "success") throw new Error("Google 로그인에 실패했습니다.");
+        const data = await api<LoginResponse>("/auth/google/me");
+        if (!data?.ok || !data.user?.email) {
+          throw new Error("로그인 응답이 올바르지 않습니다.");
+        }
+        setLoggedIn(true);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Google 로그인에 실패했습니다.");
+      }
+    }
+    void finishGoogleLogin();
+  }, [setLoggedIn]);
+
+  function startGoogleLogin() {
+    try {
+      const origin = encodeURIComponent(window.location.origin);
+      window.location.assign(new URL(`/auth/google?next_origin=${origin}`, apiBaseUrl()));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Google 로그인을 시작하지 못했습니다.");
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +95,9 @@ export function LoginForm() {
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" disabled={pending}>
               {pending ? "로그인 중…" : "로그인"}
+            </Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={startGoogleLogin}>
+              Google로 로그인
             </Button>
           </form>
         </CardContent>

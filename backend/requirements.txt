@@ -9,3 +9,5 @@ scikit-learn
 xgboost-cpu
 python-calamine
 googlemaps
+folium
+resend

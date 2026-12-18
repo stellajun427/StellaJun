@@ -1,19 +1,27 @@
+import base64
 from datetime import date, datetime, time, timedelta
+import hashlib
 import os
 from pathlib import Path
-
+import secrets
+from urllib.parse import urlencode
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from supabase import create_client
 
 if __package__:
+    from .contact.controller.contact_controller import router as contact_router
     from .seoul.controller.cctv_controller import router as cctv_router
+    from .seoul.controller.seoul_controller import router as seoul_router
     from .launcher.feature.controller.feature_controller import router as feature_router
     from .titanic.controller.titanic_controller import router as titanic_router
 else:
+    from contact.controller.contact_controller import router as contact_router
     from seoul.controller.cctv_controller import router as cctv_router
+    from seoul.controller.seoul_controller import router as seoul_router
     from launcher.feature.controller.feature_controller import router as feature_router
     from titanic.controller.titanic_controller import router as titanic_router
 
@@ -35,6 +43,8 @@ app = FastAPI()
 app.include_router(feature_router)
 app.include_router(titanic_router)
 app.include_router(cctv_router)
+app.include_router(seoul_router)
+app.include_router(contact_router)
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173",
                     "http://localhost:5173",
                     "https://stellajun.com",
@@ -47,6 +57,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+
 
 class Credentials(BaseModel):
     email: str
@@ -174,6 +185,96 @@ def login(data: LoginRequest):
         "user": {
             "id": response.user.id,
             "email": response.user.email,
+        },
+    }
+
+
+GOOGLE_VERIFIER_COOKIE = "google_code_verifier"
+GOOGLE_ORIGIN_COOKIE = "google_login_origin"
+
+
+@app.get("/auth/google")
+def google_login(request: Request, next_origin: str):
+    """Start Supabase Google OAuth (PKCE) and redirect the browser to Google."""
+    if next_origin not in FRONTEND_ORIGINS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="허용되지 않은 프론트엔드 주소입니다.")
+    supabase_url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+    if not supabase_url:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Supabase 환경변수(SUPABASE_URL)가 설정되지 않았습니다.",
+        )
+
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(code_verifier.encode()).digest()
+    ).decode().rstrip("=")
+    query = urlencode({
+        "provider": "google",
+        "redirect_to": str(request.url_for("google_callback")),
+        "code_challenge": code_challenge,
+        "code_challenge_method": "s256",
+    })
+
+    response = RedirectResponse(f"{supabase_url}/auth/v1/authorize?{query}")
+    is_secure = request.url.scheme == "https"
+    for cookie_name, cookie_value in ((GOOGLE_VERIFIER_COOKIE, code_verifier), (GOOGLE_ORIGIN_COOKIE, next_origin)):
+        response.set_cookie(
+            cookie_name, cookie_value, max_age=600, httponly=True,
+            samesite="lax", secure=is_secure, path="/auth/google",
+        )
+    return response
+
+
+@app.get("/auth/google/callback", name="google_callback")
+def google_callback(request: Request, code: str | None = None):
+    """Exchange the Supabase auth code for a session and return to the frontend."""
+    origin = request.cookies.get(GOOGLE_ORIGIN_COOKIE)
+    if origin not in FRONTEND_ORIGINS:
+        origin = FRONTEND_ORIGINS[0]
+    code_verifier = request.cookies.get(GOOGLE_VERIFIER_COOKIE)
+
+    session = None
+    if code and code_verifier:
+        try:
+            auth_response = _create_supabase_client().auth.exchange_code_for_session(
+                {"auth_code": code, "code_verifier": code_verifier}
+            )
+            session = auth_response.session
+        except Exception as e:
+            print(f"[Google 로그인 실패] {type(e).__name__}: {e}", flush=True)
+
+    response = RedirectResponse(f"{origin}/login?google={'success' if session else 'failed'}")
+    response.delete_cookie(GOOGLE_VERIFIER_COOKIE, path="/auth/google")
+    response.delete_cookie(GOOGLE_ORIGIN_COOKIE, path="/auth/google")
+    if session:
+        response.set_cookie(
+            COOKIE, session.access_token, max_age=session.expires_in, httponly=True,
+            samesite="lax", secure=request.url.scheme == "https", path="/",
+        )
+    return response
+
+
+@app.get("/auth/google/me")
+def google_me(request: Request):
+    """Return the user of the Google login session stored in the cookie."""
+    access_token = request.cookies.get(COOKIE)
+    if not access_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google 로그인 정보가 없습니다.")
+    try:
+        user_response = _create_supabase_client().auth.get_user(access_token)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[Google 사용자 확인 실패] {type(e).__name__}: {e}", flush=True)
+        user_response = None
+    if not user_response or not user_response.user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google 로그인을 확인하지 못했습니다.")
+    return {
+        "ok": True,
+        "user": {
+            "id": user_response.user.id,
+            "email": user_response.user.email,
         },
     }
 

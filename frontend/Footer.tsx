@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { CodeXml } from "lucide-react";
+import { MailDialog } from "./MailDialog";
 import langcookIcon from "./assets/langcook-icon.png";
 import loginIcon from "./assets/login-icon.svg";
 import shipIcon from "./assets/ship-icon.svg";
@@ -296,6 +297,7 @@ export function Footer() {
                 {icon}
               </a>
             ))}
+            <MailDialog triggerClassName="grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" />
           </div>
           <p className="mt-6 text-xs text-muted-foreground">© 내비서</p>
         </div>
