@@ -23,6 +23,7 @@ const TEAMS: Team[] = [
     ],
   },
   { team: "데이터", agents: [{ role: "데이터 분석가", duty: "분석 · 시각화" }] },
+  { team: "상담", agents: [{ role: "사주 상담사", duty: "사주 풀이 · 페르소나 관리", href: "/admin/saju" }] },
   { team: "운영", agents: [{ role: "메일 관리자", duty: "메일 목록 확인 · 메일 쓰기", href: "/admin/mail" }] },
 ];
 

@@ -13,17 +13,23 @@ from pydantic import BaseModel
 from supabase import create_client
 
 if __package__:
-    from .contact.controller.contact_controller import router as contact_router
-    from .seoul.controller.cctv_controller import router as cctv_router
-    from .seoul.controller.seoul_controller import router as seoul_router
-    from .launcher.feature.controller.feature_controller import router as feature_router
-    from .titanic.controller.titanic_controller import router as titanic_router
+    from .spokes.agent.controller.agent_controller import router as agent_router
+    from .facade.auth.controller.auth_controller import router as auth_router
+    from .spokes.admin.controller.admin_controller import router as admin_router
+    from .spokes.contact.controller.contact_controller import router as contact_router
+    from .spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
+    from .spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
+    from .spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from .spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 else:
-    from contact.controller.contact_controller import router as contact_router
-    from seoul.controller.cctv_controller import router as cctv_router
-    from seoul.controller.seoul_controller import router as seoul_router
-    from launcher.feature.controller.feature_controller import router as feature_router
-    from titanic.controller.titanic_controller import router as titanic_router
+    from backend.spokes.agent.controller.agent_controller import router as agent_router
+    from backend.facade.auth.controller.auth_controller import router as auth_router
+    from backend.spokes.admin.controller.admin_controller import router as admin_router
+    from backend.spokes.contact.controller.contact_controller import router as contact_router
+    from backend.spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
+    from backend.spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
+    from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
+    from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
 
 try:
     from supabase_auth.errors import AuthApiError
@@ -45,6 +51,9 @@ app.include_router(titanic_router)
 app.include_router(cctv_router)
 app.include_router(seoul_router)
 app.include_router(contact_router)
+app.include_router(agent_router)
+app.include_router(auth_router)
+app.include_router(admin_router)
 FRONTEND_ORIGINS = ["http://127.0.0.1:5173",
                     "http://localhost:5173",
                     "https://stellajun.com",

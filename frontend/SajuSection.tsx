@@ -1,10 +1,11 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "./api";
+import { type Persona, PersonaBubble } from "./PersonaBubble";
 
 const SAJU_API_URL = process.env.NEXT_PUBLIC_SAJU_API_URL?.trim()
   || (process.env.NODE_ENV === "production" ? "https://saju.stellajun.com" : undefined);
@@ -28,6 +29,12 @@ export function SajuSection() {
   const [result, setResult] = useState<SajuResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [persona, setPersona] = useState<Persona | null>(null);
+
+  useEffect(() => {
+    // 페르소나는 관리자 페이지(/admin/saju)에서 정합니다. 불러오지 못하면 풀이만 보여 줍니다.
+    api<Persona>("/agent/personas/saju").then(setPersona).catch(() => setPersona(null));
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,6 +77,7 @@ export function SajuSection() {
 
       {result && (
         <div aria-live="polite" className="space-y-4 border-t border-border p-6">
+          {persona && <PersonaBubble persona={persona} message={persona.greeting} />}
           <h2 className="text-lg font-bold">사주 네 기둥</h2>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {PILLARS.map(({ key, label }) => (
@@ -83,6 +91,7 @@ export function SajuSection() {
             <h3 className="font-semibold">일간의 오행 · {result.element}</h3>
             <p className="mt-2 text-sm text-muted-foreground">{result.interpretation}</p>
           </div>
+          {persona && <PersonaBubble persona={persona} message={persona.closing} />}
         </div>
       )}
     </section>
