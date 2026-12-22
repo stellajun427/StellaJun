@@ -14,8 +14,16 @@ export function apiBaseUrl(apiUrl?: string): string {
 }
 
 export async function api<T>(path: string, body?: object, apiUrl?: string): Promise<T> {
+  return request<T>(body ? "POST" : "GET", path, body, apiUrl);
+}
+
+export async function apiDelete<T>(path: string, apiUrl?: string): Promise<T> {
+  return request<T>("DELETE", path, undefined, apiUrl);
+}
+
+async function request<T>(method: string, path: string, body?: object, apiUrl?: string): Promise<T> {
   const response = await fetch(`${apiBaseUrl(apiUrl)}${path}`, {
-    method: body ? "POST" : "GET",
+    method,
     credentials: "include",
     ...(body instanceof FormData ? { body } : body && {
       headers: { "Content-Type": "application/json" },

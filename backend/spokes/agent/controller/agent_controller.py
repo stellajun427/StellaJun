@@ -4,9 +4,9 @@ from ..model.agent_model import AgentModel
 from ..service.agent_service import AgentService
 
 if __package__ and __package__.startswith("backend."):
-    from backend.spokes.contact.controller.contact_controller import require_admin
+    from backend.spokes.admin.contact.controller.contact_controller import require_admin
 else:
-    from backend.spokes.contact.controller.contact_controller import require_admin
+    from backend.spokes.admin.contact.controller.contact_controller import require_admin
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 

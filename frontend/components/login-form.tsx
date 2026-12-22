@@ -7,23 +7,29 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, apiBaseUrl } from "@/api";
-import { useAppStore } from "@/lib/app-store";
+import { homePath, useAppStore, type SessionUser } from "@/lib/app-store";
 
 type LoginResponse = {
   ok?: boolean;
-  user?: { email?: string };
+  user?: { email?: string; name?: string | null; team?: string | null; topic?: string | null };
 };
+
+function toSessionUser(user: NonNullable<LoginResponse["user"]>): SessionUser {
+  return { email: user.email ?? "", name: user.name ?? null, team: user.team ?? null, topic: user.topic ?? null };
+}
 
 export function LoginForm() {
   const router = useRouter();
   const loggedIn = useAppStore((state) => state.loggedIn);
   const setLoggedIn = useAppStore((state) => state.setLoggedIn);
+  const user = useAppStore((state) => state.user);
+  const setUser = useAppStore((state) => state.setUser);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (loggedIn) router.replace("/");
-  }, [loggedIn, router]);
+    if (loggedIn) router.replace(homePath(user));
+  }, [loggedIn, user, router]);
 
   useEffect(() => {
     const result = new URLSearchParams(window.location.search).get("google");
@@ -32,18 +38,20 @@ export function LoginForm() {
 
     async function finishGoogleLogin() {
       try {
+        if (result === "denied") throw new Error("Google 로그인은 허용된 계정만 사용할 수 있습니다.");
         if (result !== "success") throw new Error("Google 로그인에 실패했습니다.");
         const data = await api<LoginResponse>("/auth/google/me");
         if (!data?.ok || !data.user?.email) {
           throw new Error("로그인 응답이 올바르지 않습니다.");
         }
+        setUser(toSessionUser(data.user));
         setLoggedIn(true);
       } catch (error) {
         setError(error instanceof Error ? error.message : "Google 로그인에 실패했습니다.");
       }
     }
     void finishGoogleLogin();
-  }, [setLoggedIn]);
+  }, [setLoggedIn, setUser]);
 
   function startGoogleLogin() {
     try {
@@ -69,6 +77,7 @@ export function LoginForm() {
       if (!data?.ok || !data.user?.email) {
         throw new Error("로그인 응답이 올바르지 않습니다.");
       }
+      setUser(toSessionUser(data.user));
       setLoggedIn(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");

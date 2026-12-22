@@ -1,11 +1,21 @@
 import Link from "next/link";
 import { Bot, ClipboardList, Inbox, Megaphone, UserRound } from "lucide-react";
+import { MyAgentCard } from "./MyAgentCard";
 
-type Agent = { role: string; duty: string; href?: string };
+type Agent = { name?: string; role: string; duty: string; href?: string };
 type Team = { team: string; agents: Agent[] };
 
 // 임시 에이전트 목록입니다. 캐릭터 이미지와 실제 에이전트 연결은 나중에 추가합니다.
 const TEAMS: Team[] = [
+  {
+    team: "4팀",
+    agents: [
+      { name: "김현기", role: "별자리 운세", duty: "별자리 운세 담당 에이전트" },
+      { name: "최승권", role: "궁합", duty: "궁합 담당 에이전트" },
+      { name: "김준원", role: "꿈해몽", duty: "꿈해몽 담당 에이전트" },
+      { name: "국경민", role: "성격 유형 검사", duty: "성격 유형 검사 담당 에이전트" },
+    ],
+  },
   { team: "안내", agents: [{ role: "리셉셔니스트", duty: "방문자 응대 · 업무 배정" }] },
   {
     team: "기획",
@@ -57,6 +67,7 @@ export default function AdminPage() {
     <main className="mx-auto w-[calc(100%-2rem)] max-w-[70rem] flex-1 py-10 md:w-[70%]">
       <p className="text-sm text-muted-foreground">관리자</p>
       <h1 className="text-2xl font-bold tracking-tight">멀티 에이전트 사무실</h1>
+      <MyAgentCard />
 
       <section aria-labelledby="lobby" className="mt-6 flex flex-col gap-5 rounded-2xl border bg-card p-6 sm:flex-row sm:items-center">
         <Portrait className="size-28 shrink-0" />
@@ -76,19 +87,20 @@ export default function AdminPage() {
             <div key={team}>
               <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{team}</h3>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                {agents.map(({ role, duty, href }) => (
-                  <li key={role} className={`relative rounded-xl border bg-card p-3 ${href ? "transition-colors hover:border-foreground/40" : ""}`}>
+                {agents.map(({ name, role, duty, href }) => (
+                  <li key={name ?? role} className={`relative rounded-xl border bg-card p-3 ${href ? "transition-colors hover:border-foreground/40" : ""}`}>
                     <Portrait className="aspect-square w-full" />
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <p className="font-medium">
                         {href ? (
                           <Link href={href} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
-                            {role}
+                            {name ?? role}
                           </Link>
-                        ) : role}
+                        ) : name ?? role}
                       </p>
                       <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{href ? "사용 가능" : "준비 중"}</span>
                     </div>
+                    {name && <p className="mt-1 text-sm">{role}</p>}
                     <p className="mt-1 text-xs text-muted-foreground">{duty}</p>
                   </li>
                 ))}

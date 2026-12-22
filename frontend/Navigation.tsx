@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Grid2X2, House, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { loginLabel, type SessionUser } from "@/lib/app-store";
 import titanicIcon from "./assets/ship-icon.svg";
 import loginIcon from "./assets/login-icon.svg";
 import sajuIcon from "./assets/saju-icon.svg";
@@ -10,6 +11,7 @@ import sajuIcon from "./assets/saju-icon.svg";
 type NavigationProps = {
   currentPath: string;
   loggedIn: boolean;
+  user: SessionUser | null;
   theme: "dark" | "light";
   onLogout: () => void;
   onToggleTheme: () => void;
@@ -20,6 +22,7 @@ const itemStyle = "flex cursor-pointer flex-col items-center gap-2 rounded-xl pt
 export function Navigation({
   currentPath,
   loggedIn,
+  user,
   theme,
   onLogout,
   onToggleTheme,
@@ -57,6 +60,17 @@ export function Navigation({
         </Link>
       </Button>
       <div className="flex items-center gap-1">
+        {loggedIn && (
+          <p className="mr-2 flex flex-col items-end text-xs leading-tight">
+            <span className="font-semibold">{loginLabel(user)}</span>
+            {user?.name && (
+              <span className="text-muted-foreground">
+                {user.name}
+                {user.topic && ` · ${user.topic}`}
+              </span>
+            )}
+          </p>
+        )}
         <Button
           type="button"
           variant="ghost"

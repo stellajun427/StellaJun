@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import secrets
+import sys
 from urllib.parse import urlencode
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, status
@@ -12,24 +13,18 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from supabase import create_client
 
-if __package__:
-    from .spokes.agent.controller.agent_controller import router as agent_router
-    from .facade.auth.controller.auth_controller import router as auth_router
-    from .spokes.admin.controller.admin_controller import router as admin_router
-    from .spokes.contact.controller.contact_controller import router as contact_router
-    from .spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
-    from .spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
-    from .spokes.launcher.feature.controller.feature_controller import router as feature_router
-    from .spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
-else:
-    from backend.spokes.agent.controller.agent_controller import router as agent_router
-    from backend.facade.auth.controller.auth_controller import router as auth_router
-    from backend.spokes.admin.controller.admin_controller import router as admin_router
-    from backend.spokes.contact.controller.contact_controller import router as contact_router
-    from backend.spokes.seoul.adapter.controller.cctv_controller import router as cctv_router
-    from backend.spokes.seoul.adapter.controller.seoul_controller import router as seoul_router
-    from backend.spokes.launcher.feature.controller.feature_controller import router as feature_router
-    from backend.spokes.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router
+if not __package__:
+    # `uvicorn main:app`처럼 backend/ 안에서 실행하면 저장소 루트를 경로에 넣어 backend 패키지로 불러온다.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from backend.spokes.agent.adapter.inbound.api.v1.router.agent_router import router as agent_router  # noqa: E402
+from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router  # noqa: E402
+from backend.spokes.admin.controller.admin_controller import router as admin_router  # noqa: E402
+from backend.spokes.admin.contact.adapter.inbound.api.v1.router.contact_router import router as contact_router  # noqa: E402
+from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router  # noqa: E402
+from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router  # noqa: E402
+from backend.spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router  # noqa: E402
+from backend.spokes.workspace.titanic.adapter.inbound.api.v1.router.titanic_router import router as titanic_router  # noqa: E402
 
 try:
     from supabase_auth.errors import AuthApiError
@@ -144,6 +139,19 @@ def get_saju(data: SajuRequest):
     }
 
 
+def _user_info(user) -> dict:
+    """프론트에 필요한 사용자 필드만 고른다. 팀은 본인이 바꿀 수 없는 app_metadata에서 읽는다."""
+    user_metadata = user.user_metadata or {}
+    app_metadata = user.app_metadata or {}
+    return {
+        "id": user.id,
+        "email": user.email,
+        "name": user_metadata.get("name"),
+        "team": app_metadata.get("team"),
+        "topic": user_metadata.get("topic"),
+    }
+
+
 @app.post("/login")
 def login(data: LoginRequest):
     email = data.email.strip()
@@ -189,13 +197,7 @@ def login(data: LoginRequest):
             detail="아이디 또는 비밀번호가 올바르지 않습니다.",
         )
 
-    return {
-        "ok": True,
-        "user": {
-            "id": response.user.id,
-            "email": response.user.email,
-        },
-    }
+    return {"ok": True, "user": _user_info(response.user)}
 
 
 GOOGLE_VERIFIER_COOKIE = "google_code_verifier"
@@ -235,6 +237,12 @@ def google_login(request: Request, next_origin: str):
     return response
 
 
+def _google_allowed(email: str | None) -> bool:
+    """Google 로그인은 ADMIN_EMAILS(쉼표 구분)에 있는 계정만 허용한다. 비어 있으면 아무도 허용하지 않는다."""
+    allowed = {item.strip().lower() for item in os.getenv("ADMIN_EMAILS", "").split(",") if item.strip()}
+    return bool(email) and email.strip().lower() in allowed
+
+
 @app.get("/auth/google/callback", name="google_callback")
 def google_callback(request: Request, code: str | None = None):
     """Exchange the Supabase auth code for a session and return to the frontend."""
@@ -253,7 +261,13 @@ def google_callback(request: Request, code: str | None = None):
         except Exception as e:
             print(f"[Google 로그인 실패] {type(e).__name__}: {e}", flush=True)
 
-    response = RedirectResponse(f"{origin}/login?google={'success' if session else 'failed'}")
+    result = "success" if session else "failed"
+    if session and not _google_allowed(session.user.email if session.user else None):
+        print("[Google 로그인 거부] 허용되지 않은 계정", flush=True)
+        session = None
+        result = "denied"
+
+    response = RedirectResponse(f"{origin}/login?google={result}")
     response.delete_cookie(GOOGLE_VERIFIER_COOKIE, path="/auth/google")
     response.delete_cookie(GOOGLE_ORIGIN_COOKIE, path="/auth/google")
     if session:
@@ -279,13 +293,9 @@ def google_me(request: Request):
         user_response = None
     if not user_response or not user_response.user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Google 로그인을 확인하지 못했습니다.")
-    return {
-        "ok": True,
-        "user": {
-            "id": user_response.user.id,
-            "email": user_response.user.email,
-        },
-    }
+    if not _google_allowed(user_response.user.email):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Google 로그인이 허용되지 않은 계정입니다.")
+    return {"ok": True, "user": _user_info(user_response.user)}
 
 
 @app.post("/chat")

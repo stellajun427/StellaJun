@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, PenLine } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Contact, List, PenLine } from "lucide-react";
 import { api, ApiError } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -212,6 +212,11 @@ export function MailAdmin() {
           <Button size="sm" variant={view === "compose" ? "default" : "outline"} aria-pressed={view === "compose"}
             onClick={() => { setView("compose"); setNotice(""); }}>
             <PenLine aria-hidden="true" /> 메일 쓰기
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/mail/address-book">
+              <Contact aria-hidden="true" /> 주소록
+            </Link>
           </Button>
         </div>
       </div>

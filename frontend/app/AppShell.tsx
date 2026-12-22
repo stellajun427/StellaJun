@@ -7,7 +7,7 @@ import { useAppStore } from "../lib/app-store";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { loggedIn, setLoggedIn, theme, setTheme } = useAppStore();
+  const { loggedIn, setLoggedIn, user, theme, setTheme } = useAppStore();
 
   useEffect(() => {
     try {
@@ -36,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Navigation
         currentPath={path}
         loggedIn={loggedIn}
+        user={user}
         theme={theme}
         onLogout={() => setLoggedIn(false)}
         onToggleTheme={toggleTheme}
