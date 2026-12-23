@@ -21,8 +21,8 @@ const MEMBER_COUNT = STAR_AGENTS.length;
 const WIDTH = 1000;
 const HEIGHT = 620;
 const CENTER = { x: 500, y: 315 };
-const RHOMBUS = { rx: 300, ry: 165 }; // 가로가 더 긴 납작한 마름모
-const CARD = { width: 150, height: 214, gap: 34 };
+const RHOMBUS = { rx: 235, ry: 128 }; // 가로가 더 긴 납작한 마름모
+const CARD = { width: 206, height: 130, gap: 52 }; // 신분증 비율(약 1.6:1) 가로 카드
 const POLL_MS = 10_000;
 const RETURN_RATE = 1.1; // 놓은 별이 제자리로 돌아오는 속도 (작을수록 천천히)
 const FLOAT = { x: 4, y: 6 }; // 둥실 떠 있는 움직임의 폭
@@ -162,15 +162,24 @@ function useFloatingStars() {
   return { positions, dragging, dragHandlers };
 }
 
+// 주민등록증처럼 왼쪽에 정보, 오른쪽에 사진 칸이 있는 가로 카드
 function AgentCard({ agent }: { agent: StarAgent }) {
   return (
-    <div className="flex h-full w-full flex-col rounded-xl border border-white/20 bg-slate-950/85 p-2.5 text-white shadow-[0_0_16px_rgba(191,219,254,0.25)] backdrop-blur-sm animate-in fade-in zoom-in-90 duration-500">
-      <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-white/25 bg-white/5 text-white/60">
-        <UserRound className="size-12" aria-hidden="true" />
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-white/25 bg-slate-950/85 text-white shadow-[0_0_16px_rgba(191,219,254,0.25)] backdrop-blur-sm animate-in fade-in zoom-in-90 duration-500">
+      <div className="flex items-center justify-between bg-sky-900/60 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-sky-100">
+        <span>{MY_TEAM} 에이전트 등록증</span>
+        <span className="text-sky-300">{agent.role}</span>
       </div>
-      <p className="mt-2 text-sm font-semibold">{agent.name}</p>
-      <p className="text-xs text-sky-200">{agent.role}</p>
-      <p className="mt-1 text-[11px] leading-snug text-white/60">{agent.description}</p>
+      <div className="flex flex-1 gap-2.5 p-2.5">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-base leading-tight font-bold">{agent.name}</p>
+          <p className="mt-0.5 text-xs text-sky-200">{agent.role}</p>
+          <p className="mt-auto text-[10.5px] leading-snug text-white/60">{agent.description}</p>
+        </div>
+        <div className="grid w-[62px] shrink-0 place-items-center rounded border border-dashed border-white/25 bg-white/5 text-white/60">
+          <UserRound className="size-9" aria-hidden="true" />
+        </div>
+      </div>
     </div>
   );
 }

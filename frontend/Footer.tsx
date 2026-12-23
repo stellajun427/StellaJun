@@ -287,7 +287,7 @@ export function Footer() {
         <div className="col-span-full lg:col-span-1">
           <Link href="/" className="inline-flex items-center gap-2 text-xl font-bold tracking-tight">
             <Image src="/logo/logo.png" width={40} height={40} alt="" className="size-10 object-contain" />
-            내비서
+            StellaJun
           </Link>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">학습과 개발에 필요한 도구를 한곳에</p>
           <div className="mt-4 flex gap-2">
@@ -299,7 +299,7 @@ export function Footer() {
             ))}
             <MailDialog triggerClassName="grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" />
           </div>
-          <p className="mt-6 text-xs text-muted-foreground">© 내비서</p>
+          <p className="mt-6 text-xs text-muted-foreground">© StellaJun</p>
         </div>
         <nav aria-label="하단 서비스">
           <h2 className="mb-3 text-sm font-bold">서비스</h2>

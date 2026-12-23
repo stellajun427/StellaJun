@@ -55,8 +55,8 @@ export function Navigation({
   return (
     <header className="mx-auto flex w-[calc(100%-2rem)] max-w-[70rem] items-center justify-between py-2 font-sans md:w-[70%]">
       <Button asChild variant="ghost" size="icon" className="w-auto px-2">
-        <Link href="/" aria-label="내비서 홈" aria-current={currentPath === "/" ? "page" : undefined}>
-          <House className="size-7" aria-hidden="true" /> 내비서
+        <Link href="/" aria-label="StellaJun 홈" aria-current={currentPath === "/" ? "page" : undefined}>
+          <House className="size-7" aria-hidden="true" /> StellaJun
         </Link>
       </Button>
       <div className="flex items-center gap-1">

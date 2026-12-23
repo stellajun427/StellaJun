@@ -20,7 +20,7 @@ class ContactService:
 
     @staticmethod
     def subject(message: ContactEntity) -> str:
-        return f"[내비서] {message.reply_to} 님의 메일"
+        return f"[StellaJun] {message.reply_to} 님의 메일"
 
     @staticmethod
     def text(message: ContactEntity) -> str:

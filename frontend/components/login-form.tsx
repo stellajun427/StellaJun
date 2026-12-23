@@ -85,7 +85,7 @@ export function LoginForm() {
     <main className="grid flex-1 place-items-center bg-muted/40 p-5 dark:bg-background">
       <Card className="w-full max-w-[380px] rounded-2xl">
         <CardHeader>
-          <h1 className="text-2xl font-bold">내비서 로그인</h1>
+          <h1 className="text-2xl font-bold">StellaJun 로그인</h1>
           <CardDescription>등록된 이메일로 로그인하세요.</CardDescription>
         </CardHeader>
         <CardContent>

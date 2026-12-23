@@ -34,7 +34,7 @@ export function Chat() {
       const { answer } = await api<ChatResponse>("/chat", { question: text });
       setMessages((previous) => [
         ...previous,
-        { role: "내비서", text: answer },
+        { role: "StellaJun", text: answer },
       ]);
     } catch {
       setMessages((previous) => [
@@ -76,7 +76,7 @@ export function Chat() {
             <div>{message.text}</div>
           </article>
         ))}
-        {sending && <p>내비서가 답변을 준비하고 있습니다.</p>}
+        {sending && <p>StellaJun이 답변을 준비하고 있습니다.</p>}
       </section>
       <form onSubmit={sendQuestion} className="flex items-center gap-2 py-2">
         <label htmlFor="question" className="shrink-0 text-sm font-medium">

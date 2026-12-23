@@ -54,7 +54,7 @@ class ContactService:
             "from": self.mail_from,
             "to": [recipient],
             "reply_to": message.reply_to,
-            "subject": f"[내비서] {message.reply_to} 님의 메일",
+            "subject": f"[StellaJun] {message.reply_to} 님의 메일",
             "text": f"회신 주소: {message.reply_to}\n\n{message.content}",
             "attachments": [
                 {"filename": Path(name).name, "content": base64.b64encode(data).decode()}
