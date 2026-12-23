@@ -1,37 +1,38 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { UserRound } from "lucide-react";
 import { api } from "@/api";
 import { MY_TEAM } from "../agents";
 import { AdminBackLink } from "./AdminBackLink";
 
 type Point = { x: number; y: number };
-type StarAgent = { name: string; role: string; description: string; tracked: boolean };
+type StarAgent = { name: string; role: string; description: string };
 
-// 정오각형 꼭짓점에 놓이는 다섯 별입니다. 위쪽 꼭짓점부터 시계 방향입니다.
-// 강사 별은 접속 기록 대상이 아니라 항상 회색입니다.
+// 납작한 마름모 꼭짓점에 놓이는 네 별입니다. 위쪽 꼭짓점부터 시계 방향(위, 오른쪽, 아래, 왼쪽)입니다.
 const STAR_AGENTS: StarAgent[] = [
-  { name: "김준원", role: "퍼블리셔", description: "화면 마크업과 스타일을 맡습니다.", tracked: true },
-  { name: "김현기", role: "아키텍트", description: "전체 구조와 설계를 맡습니다.", tracked: true },
-  { name: "최승권", role: "디벨로퍼", description: "기능 구현을 맡습니다.", tracked: true },
-  { name: "국경민", role: "DBA", description: "데이터베이스 설계와 관리를 맡습니다.", tracked: true },
-  { name: "강사", role: "강사", description: "팀 작업을 돕고 검토합니다.", tracked: false },
+  { name: "김준원", role: "퍼블리셔", description: "화면 마크업과 스타일을 맡습니다." },
+  { name: "김현기", role: "아키텍트", description: "전체 구조와 설계를 맡습니다." },
+  { name: "최승권", role: "디벨로퍼", description: "기능 구현을 맡습니다." },
+  { name: "국경민", role: "DBA", description: "데이터베이스 설계와 관리를 맡습니다." },
 ];
-const MEMBER_COUNT = STAR_AGENTS.filter(({ tracked }) => tracked).length;
+const MEMBER_COUNT = STAR_AGENTS.length;
 
 const WIDTH = 1000;
 const HEIGHT = 620;
-const CENTER = { x: 500, y: 330 };
-const RADIUS = 215;
+const CENTER = { x: 500, y: 315 };
+const RHOMBUS = { rx: 300, ry: 165 }; // 가로가 더 긴 납작한 마름모
 const CARD = { width: 150, height: 214, gap: 34 };
 const POLL_MS = 10_000;
 const RETURN_RATE = 1.1; // 놓은 별이 제자리로 돌아오는 속도 (작을수록 천천히)
 const FLOAT = { x: 4, y: 6 }; // 둥실 떠 있는 움직임의 폭
 
-const VERTICES = STAR_AGENTS.map((_, index) => {
-  const angle = -Math.PI / 2 + (index * 2 * Math.PI) / STAR_AGENTS.length;
-  return { x: CENTER.x + RADIUS * Math.cos(angle), y: CENTER.y + RADIUS * Math.sin(angle) };
-});
+const VERTICES = [
+  { x: CENTER.x, y: CENTER.y - RHOMBUS.ry },
+  { x: CENTER.x + RHOMBUS.rx, y: CENTER.y },
+  { x: CENTER.x, y: CENTER.y + RHOMBUS.ry },
+  { x: CENTER.x - RHOMBUS.rx, y: CENTER.y },
+];
 
 // 고정 시드로 작은 별을 흩뿌려 서버·클라이언트 렌더 결과를 같게 유지합니다.
 const DUST = (() => {
@@ -161,64 +162,37 @@ function useFloatingStars() {
   return { positions, dragging, dragHandlers };
 }
 
-function AgentCard({ agent, number }: { agent: StarAgent; number: number }) {
+function AgentCard({ agent }: { agent: StarAgent }) {
   return (
-    <div className="relative h-full w-full animate-in fade-in zoom-in-75 duration-500">
-      <div className="flex h-full flex-col rounded-[10px] border-[3px] border-amber-950/70 bg-gradient-to-b from-amber-500 to-amber-700 p-[5px] shadow-[0_0_18px_rgba(255,255,255,0.35)]">
-        {/* 제목 리본 */}
-        <div className="relative z-10 mx-[-8px] rounded-sm border-2 border-slate-500 bg-gradient-to-b from-slate-100 to-slate-300 py-[2px] text-center text-[13px] font-extrabold text-emerald-700 shadow">
-          {agent.name}
-        </div>
-        {/* 그림 칸 */}
-        <div className="relative mt-[-4px] h-[78px] overflow-hidden rounded-sm border-2 border-slate-400 bg-gradient-to-br from-indigo-950 via-blue-800 to-blue-950">
-          <svg viewBox="0 0 100 60" className="h-full w-full" aria-hidden="true">
-            <path d={sparklePath(38, 32, 22)} fill="white" />
-            <path d={sparklePath(62, 26, 12)} fill="#bae6fd" />
-            {[
-              [12, 12],
-              [84, 14],
-              [80, 46],
-              [18, 48],
-              [52, 52],
-            ].map(([cx, cy]) => (
-              <path key={`${cx}-${cy}`} d={sparklePath(cx, cy, 2.6)} fill="#7dd3fc" />
-            ))}
-            <path d="M 70 4 Q 98 20 74 58" fill="none" stroke="white" strokeOpacity={0.75} strokeWidth={5} strokeLinecap="round" />
-          </svg>
-        </div>
-        {/* 분류 탭 */}
-        <div className="mx-auto mt-[-6px] rounded-sm border border-slate-500 bg-slate-300 px-2 text-[10px] font-semibold text-slate-700">{agent.role}</div>
-        {/* 설명 칸 */}
-        <div className="mt-1 flex flex-1 items-center justify-center rounded-sm bg-amber-900/85 px-2 text-center text-[10.5px] leading-snug text-amber-50">
-          {agent.description}
-        </div>
+    <div className="flex h-full w-full flex-col rounded-xl border border-white/20 bg-slate-950/85 p-2.5 text-white shadow-[0_0_16px_rgba(191,219,254,0.25)] backdrop-blur-sm animate-in fade-in zoom-in-90 duration-500">
+      <div className="grid flex-1 place-items-center rounded-lg border border-dashed border-white/25 bg-white/5 text-white/60">
+        <UserRound className="size-12" aria-hidden="true" />
       </div>
-      {/* 번호 배지 */}
-      <div className="absolute -top-2.5 -left-2.5 grid size-7 place-items-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-orange-400 to-red-600 text-xs font-bold text-white shadow">
-        {number}
-      </div>
+      <p className="mt-2 text-sm font-semibold">{agent.name}</p>
+      <p className="text-xs text-sky-200">{agent.role}</p>
+      <p className="mt-1 text-[11px] leading-snug text-white/60">{agent.description}</p>
     </div>
   );
 }
 
 export function Workshop() {
   const online = useOnlineMembers();
-  const isOn = STAR_AGENTS.map(({ name, tracked }) => tracked && online.includes(name));
+  const isOn = STAR_AGENTS.map(({ name }) => online.includes(name));
   const onlineCount = isOn.filter(Boolean).length;
   const { positions, dragging, dragHandlers } = useFloatingStars();
 
-  // 접속한 별끼리 오각형 테두리만 잇습니다 (이웃한 꼭짓점끼리만, 안쪽을 가로지르는 선은 없음).
+  // 접속한 별끼리 마름모 테두리만 잇습니다 (이웃한 꼭짓점끼리만, 안쪽을 가로지르는 선은 없음).
   const edges = positions.map((from, index) => ({ from, to: positions[(index + 1) % positions.length], on: isOn[index] && isOn[(index + 1) % positions.length] }));
 
   return (
-    <main className="relative h-[calc(100dvh-3.5rem)] min-h-[560px] w-full overflow-hidden bg-[#050b1f] text-white">
+    <main className="relative h-[calc(100dvh-3.5rem)] min-h-[560px] w-full overflow-hidden bg-[#02040c] text-white">
       {/* 푸르스름한 우주와 작은 별 */}
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
         <defs>
           <radialGradient id="workshop-sky" cx="50%" cy="48%" r="75%">
-            <stop offset="0%" stopColor="#1d4ed8" stopOpacity={0.55} />
-            <stop offset="45%" stopColor="#1e3a8a" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#050b1f" stopOpacity={0} />
+            <stop offset="0%" stopColor="#1e40af" stopOpacity={0.28} />
+            <stop offset="45%" stopColor="#172554" stopOpacity={0.2} />
+            <stop offset="100%" stopColor="#02040c" stopOpacity={0} />
           </radialGradient>
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#workshop-sky)" />
@@ -280,7 +254,7 @@ export function Workshop() {
           const { x, y } = cardPosition(VERTICES[index], positions[index]);
           return (
             <foreignObject key={agent.name} x={x} y={y} width={CARD.width} height={CARD.height} className="pointer-events-none overflow-visible">
-              <AgentCard agent={agent} number={index + 1} />
+              <AgentCard agent={agent} />
             </foreignObject>
           );
         })}
