@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from supabase import create_client
 
 if not __package__:
@@ -211,6 +211,47 @@ def login(data: LoginRequest):
 
     user_info = _user_info(response.user)
     return {"ok": True, "user": user_info, "presence_token": _presence_start(user_info)}
+
+
+class ChangePasswordRequest(BaseModel):
+    email: str
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=72)
+
+
+@app.post("/auth/change-password")
+def change_password(data: ChangePasswordRequest):
+    """현재 비밀번호로 본인 확인을 한 뒤 Supabase Auth의 비밀번호를 새 값으로 바꾼다."""
+    email = data.email.strip()
+    if not email or not data.current_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="이메일과 현재 비밀번호를 입력하세요.")
+    if data.new_password == data.current_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="새 비밀번호가 현재 비밀번호와 같습니다.")
+
+    supabase = _create_supabase_client()
+    try:
+        response = supabase.auth.sign_in_with_password({"email": email, "password": data.current_password})
+    except AuthApiError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="현재 비밀번호가 올바르지 않습니다.")
+    if not response or not response.session:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="현재 비밀번호가 올바르지 않습니다.")
+
+    try:
+        # 비밀번호를 바꾸면 계정 생성 때 붙인 '비밀번호 변경 필요' 표시도 지운다.
+        supabase.auth.update_user({"password": data.new_password, "data": {"must_change_password": False}})
+    except AuthApiError as e:
+        print(f"[비밀번호 변경 실패] status={getattr(e, 'status', None)} message={e}", flush=True)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="새 비밀번호로 바꿀 수 없습니다. 더 길거나 다른 비밀번호를 사용해 주세요.")
+    except Exception as e:
+        print(f"[비밀번호 변경 서버 오류] {type(e).__name__}: {e}", flush=True)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="비밀번호 변경 중 오류가 발생했습니다.")
+    finally:
+        try:
+            supabase.auth.sign_out()
+        except Exception:
+            pass
+
+    return {"ok": True}
 
 
 # 접속 현황: 로그인하면 백엔드가 접속 토큰을 발급하고, 프론트가 주기적으로 신호(heartbeat)를 보냅니다.

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/api";
 import { ADMIN_TEAM, WORKSHOP_PATH, homePath, toSessionUser, useAppStore, type LoginResponse } from "@/lib/app-store";
 
-// /admin 아래는 관리자만 볼 수 있습니다. 작업장(/admin/workshop)은 4팀도 들어올 수 있습니다.
+// /admin 아래는 관리자만 볼 수 있습니다. 라운지(/admin/workshop)는 4팀도 들어올 수 있습니다.
 export function AdminGuard({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();

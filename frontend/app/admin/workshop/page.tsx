@@ -1,5 +1,5 @@
-import { Workshop } from "./Workshop";
+import { StarBoard } from "../StarBoard";
 
-export default function WorkshopPage() {
-  return <Workshop />;
+export default function LoungePage() {
+  return <StarBoard mode="lounge" />;
 }

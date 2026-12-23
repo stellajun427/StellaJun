@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { UserRound } from "lucide-react";
+import { Sofa, UserRound, X } from "lucide-react";
 import { api } from "@/api";
-import { MY_TEAM } from "../agents";
-import { AdminBackLink } from "./AdminBackLink";
+import { ADMIN_TEAM as MY_TEAM, WORKSHOP_PATH } from "@/lib/app-store";
+import { AdminBackLink } from "./workshop/AdminBackLink";
 
 type Point = { x: number; y: number };
 type StarAgent = { name: string; role: string; description: string };
+type BoardStar = StarAgent & { home: Point; kind: "member" | "tool"; href?: string };
+export type StarBoardMode = "lounge" | "admin";
 
 // 납작한 마름모 꼭짓점에 놓이는 네 별입니다. 위쪽 꼭짓점부터 시계 방향(위, 오른쪽, 아래, 왼쪽)입니다.
 const STAR_AGENTS: StarAgent[] = [
@@ -27,12 +30,24 @@ const POLL_MS = 10_000;
 const RETURN_RATE = 1.1; // 놓은 별이 제자리로 돌아오는 속도 (작을수록 천천히)
 const FLOAT = { x: 4, y: 6 }; // 둥실 떠 있는 움직임의 폭
 
-const VERTICES = [
+const RHOMBUS_VERTICES: Point[] = [
   { x: CENTER.x, y: CENTER.y - RHOMBUS.ry },
   { x: CENTER.x + RHOMBUS.rx, y: CENTER.y },
   { x: CENTER.x, y: CENTER.y + RHOMBUS.ry },
   { x: CENTER.x - RHOMBUS.rx, y: CENTER.y },
 ];
+const MEMBER_STARS: BoardStar[] = STAR_AGENTS.map((agent, index) => ({ ...agent, home: RHOMBUS_VERTICES[index], kind: "member" }));
+// 관리실에만 있는 기능 에이전트 별 (항상 켜져 있고, 누르면 왼쪽 아래에 카드가 뜹니다)
+const MAIL_STAR: BoardStar = {
+  name: "메일 관리자",
+  role: "운영",
+  description: "메일 목록 확인 · 메일 쓰기",
+  home: { x: 130, y: 110 },
+  kind: "tool",
+  href: "/admin/mail",
+};
+const BOARD_STARS: Record<StarBoardMode, BoardStar[]> = { lounge: MEMBER_STARS, admin: [...MEMBER_STARS, MAIL_STAR] };
+const CLICK_SLOP = 5; // 이만큼 이상 움직이면 클릭이 아니라 드래그로 봅니다
 
 // 고정 시드로 작은 별을 흩뿌려 서버·클라이언트 렌더 결과를 같게 유지합니다.
 const DUST = (() => {
@@ -88,16 +103,17 @@ function cardPosition(home: Point, star: Point) {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-const ZERO_OFFSETS: Point[] = STAR_AGENTS.map(() => ({ x: 0, y: 0 }));
 
 // 별이 둥실 떠 있는 시간(초)과, 끌어서 옮긴 만큼의 위치 차이(offset)를 관리합니다.
 // 놓으면 offset이 지수적으로 줄어 제자리로 천천히 돌아옵니다.
-function useFloatingStars() {
+function useFloatingStars(homes: Point[], onClick: (index: number) => void) {
   const [seconds, setSeconds] = useState(0);
-  const [offsets, setOffsets] = useState<Point[]>(ZERO_OFFSETS);
+  const [offsets, setOffsets] = useState<Point[]>(() => homes.map(() => ({ x: 0, y: 0 })));
   const [dragging, setDragging] = useState<number | null>(null);
   const draggingRef = useRef<number | null>(null);
   const grabRef = useRef<Point>({ x: 0, y: 0 });
+  const downRef = useRef<Point>({ x: 0, y: 0 });
+  const movedRef = useRef(false);
 
   useEffect(() => {
     const floating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,7 +147,9 @@ function useFloatingStars() {
       const point = toSvgPoint(event);
       if (!point) return;
       event.currentTarget.setPointerCapture(event.pointerId);
-      const home = VERTICES[index];
+      downRef.current = point;
+      movedRef.current = false;
+      const home = homes[index];
       grabRef.current = { x: point.x - home.x - offsets[index].x, y: point.y - home.y - offsets[index].y };
       draggingRef.current = index;
       setDragging(index);
@@ -140,11 +158,13 @@ function useFloatingStars() {
       if (draggingRef.current !== index) return;
       const point = toSvgPoint(event);
       if (!point) return;
-      const home = VERTICES[index];
+      if (Math.hypot(point.x - downRef.current.x, point.y - downRef.current.y) > CLICK_SLOP) movedRef.current = true;
+      const home = homes[index];
       const next = { x: point.x - home.x - grabRef.current.x, y: point.y - home.y - grabRef.current.y };
       setOffsets((previous) => previous.map((offset, i) => (i === index ? next : offset)));
     },
     onPointerUp: () => {
+      if (draggingRef.current === index && !movedRef.current) onClick(index);
       draggingRef.current = null;
       setDragging(null);
     },
@@ -154,7 +174,7 @@ function useFloatingStars() {
     },
   });
 
-  const positions: Point[] = VERTICES.map((home, index) => {
+  const positions: Point[] = homes.map((home, index) => {
     const bob = dragging === index ? { x: 0, y: 0 } : { x: FLOAT.x * Math.sin(seconds * 0.7 + index * 1.7), y: FLOAT.y * Math.sin(seconds * 0.55 + index * 2.3) };
     return { x: home.x + offsets[index].x + bob.x, y: home.y + offsets[index].y + bob.y };
   });
@@ -163,11 +183,11 @@ function useFloatingStars() {
 }
 
 // 주민등록증처럼 왼쪽에 정보, 오른쪽에 사진 칸이 있는 가로 카드
-function AgentCard({ agent }: { agent: StarAgent }) {
+function AgentCard({ agent, label = `${MY_TEAM} 에이전트 등록증` }: { agent: StarAgent; label?: string }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-white/25 bg-slate-950/85 text-white shadow-[0_0_16px_rgba(191,219,254,0.25)] backdrop-blur-sm animate-in fade-in zoom-in-90 duration-500">
       <div className="flex items-center justify-between bg-sky-900/60 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-sky-100">
-        <span>{MY_TEAM} 에이전트 등록증</span>
+        <span>{label}</span>
         <span className="text-sky-300">{agent.role}</span>
       </div>
       <div className="flex flex-1 gap-2.5 p-2.5">
@@ -184,14 +204,28 @@ function AgentCard({ agent }: { agent: StarAgent }) {
   );
 }
 
-export function Workshop() {
+// 라운지(4팀)와 관리실(관리자)이 함께 쓰는 별자리 화면입니다.
+// 팀원 별은 접속하면 켜지고 옆에 카드가 뜹니다. 관리실에는 메일 관리자 별이 하나 더 있습니다.
+export function StarBoard({ mode }: { mode: StarBoardMode }) {
+  const stars = BOARD_STARS[mode];
   const online = useOnlineMembers();
-  const isOn = STAR_AGENTS.map(({ name }) => online.includes(name));
-  const onlineCount = isOn.filter(Boolean).length;
-  const { positions, dragging, dragHandlers } = useFloatingStars();
+  const isOn = stars.map((star) => star.kind === "tool" || online.includes(star.name));
+  const onlineCount = stars.filter((star, index) => star.kind === "member" && isOn[index]).length;
+  const [picked, setPicked] = useState<BoardStar | null>(null);
+  const { positions, dragging, dragHandlers } = useFloatingStars(
+    stars.map((star) => star.home),
+    (index) => {
+      const star = stars[index];
+      if (star.kind === "tool") setPicked((current) => (current?.name === star.name ? null : star));
+    },
+  );
 
-  // 접속한 별끼리 마름모 테두리만 잇습니다 (이웃한 꼭짓점끼리만, 안쪽을 가로지르는 선은 없음).
-  const edges = positions.map((from, index) => ({ from, to: positions[(index + 1) % positions.length], on: isOn[index] && isOn[(index + 1) % positions.length] }));
+  // 접속한 팀원 별끼리 마름모 테두리만 잇습니다 (이웃한 꼭짓점끼리만, 안쪽을 가로지르는 선은 없음).
+  const memberCount = MEMBER_STARS.length;
+  const edges = MEMBER_STARS.map((_, index) => {
+    const next = (index + 1) % memberCount;
+    return { from: positions[index], to: positions[next], on: isOn[index] && isOn[next] };
+  });
 
   return (
     <main className="relative h-[calc(100dvh-3.5rem)] min-h-[560px] w-full overflow-hidden bg-[#02040c] text-white">
@@ -219,12 +253,17 @@ export function Workshop() {
         ))}
       </svg>
 
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="absolute inset-0 h-full w-full" role="group" aria-label={`${MY_TEAM} 작업장: ${onlineCount}명 접속`}>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="absolute inset-0 h-full w-full" role="group" aria-label={`${mode === "admin" ? "관리실" : `${MY_TEAM} 라운지`}: ${onlineCount}명 접속`}>
         <defs>
           <radialGradient id="star-glow">
             <stop offset="0%" stopColor="white" stopOpacity={0.85} />
             <stop offset="35%" stopColor="#bfdbfe" stopOpacity={0.35} />
             <stop offset="100%" stopColor="#bfdbfe" stopOpacity={0} />
+          </radialGradient>
+          <radialGradient id="tool-glow">
+            <stop offset="0%" stopColor="#fef3c7" stopOpacity={0.85} />
+            <stop offset="35%" stopColor="#fcd34d" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="#fcd34d" stopOpacity={0} />
           </radialGradient>
         </defs>
 
@@ -234,50 +273,85 @@ export function Workshop() {
           ) : null,
         )}
 
-        {STAR_AGENTS.map((agent, index) => {
+        {stars.map((star, index) => {
           const { x, y } = positions[index];
           const on = isOn[index];
+          const tool = star.kind === "tool";
           return (
             <g
-              key={agent.name}
+              key={star.name}
               {...dragHandlers(index)}
-              className={dragging === index ? "cursor-grabbing" : "cursor-grab"}
+              className={dragging === index ? "cursor-grabbing" : tool ? "cursor-pointer" : "cursor-grab"}
               style={{ touchAction: "none" }}
-              aria-label={`${agent.name} 별 (끌어서 옮길 수 있음)`}
+              role={tool ? "button" : undefined}
+              aria-label={tool ? `${star.name} 카드 열기` : `${star.name} 별 (끌어서 옮길 수 있음)`}
             >
               <circle cx={x} cy={y} r={40} fill="transparent" />
-              {on && <circle cx={x} cy={y} r={58} fill="url(#star-glow)" className="animate-in fade-in duration-700" />}
-              <path d={sparklePath(x, y, on ? 30 : 24)} fill={on ? "white" : "#6b7280"} fillOpacity={on ? 1 : 0.75} className="transition-[fill,fill-opacity] duration-700" />
+              {on && <circle cx={x} cy={y} r={58} fill={tool ? "url(#tool-glow)" : "url(#star-glow)"} className="animate-in fade-in duration-700" />}
+              <path d={sparklePath(x, y, on ? 30 : 24)} fill={tool ? "#fde68a" : on ? "white" : "#6b7280"} fillOpacity={on ? 1 : 0.75} className="transition-[fill,fill-opacity] duration-700" />
               <text x={x} y={y + 50} className="pointer-events-none select-none" textAnchor="middle" fontSize={14} fontWeight={600} fill={on ? "white" : "#9ca3af"}>
-                {agent.name}
+                {star.name}
               </text>
               <text x={x} y={y + 67} className="pointer-events-none select-none" textAnchor="middle" fontSize={11} fill={on ? "#dbeafe" : "#6b7280"}>
-                {on ? agent.role : "미접속"}
+                {tool ? "눌러서 열기" : on ? star.role : "미접속"}
               </text>
             </g>
           );
         })}
 
-        {STAR_AGENTS.map((agent, index) => {
-          if (!isOn[index]) return null;
-          const { x, y } = cardPosition(VERTICES[index], positions[index]);
+        {stars.map((star, index) => {
+          if (star.kind !== "member" || !isOn[index]) return null;
+          const { x, y } = cardPosition(star.home, positions[index]);
           return (
-            <foreignObject key={agent.name} x={x} y={y} width={CARD.width} height={CARD.height} className="pointer-events-none overflow-visible">
-              <AgentCard agent={agent} />
+            <foreignObject key={star.name} x={x} y={y} width={CARD.width} height={CARD.height} className="pointer-events-none overflow-visible">
+              <AgentCard agent={star} />
             </foreignObject>
           );
         })}
       </svg>
 
       <div className="absolute top-4 left-4 flex items-center gap-2">
-        <h1 className="text-lg font-bold tracking-tight">{MY_TEAM} 작업장</h1>
+        <h1 className="text-lg font-bold tracking-tight">{mode === "admin" ? "관리실" : `${MY_TEAM} 라운지`}</h1>
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/80">
           접속 {onlineCount} / {MEMBER_COUNT}
         </span>
       </div>
       <div className="absolute top-4 right-4">
-        <AdminBackLink />
+        {mode === "admin" ? (
+          <Link
+            href={WORKSHOP_PATH}
+            className="flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <Sofa className="size-3.5" aria-hidden="true" /> 라운지로 이동
+          </Link>
+        ) : (
+          <AdminBackLink />
+        )}
       </div>
+
+      {picked && (
+        <div className="absolute bottom-4 left-4 w-[230px]">
+          <div className="relative" style={{ height: CARD.height + 12 }}>
+            <AgentCard agent={picked} label="에이전트 등록증" />
+            <button
+              type="button"
+              onClick={() => setPicked(null)}
+              aria-label="카드 닫기"
+              className="absolute top-0.5 right-0.5 rounded p-0.5 text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+          {picked.href && (
+            <Link
+              href={picked.href}
+              className="mt-2 block rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-center text-xs font-medium hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {picked.name} 열기
+            </Link>
+          )}
+        </div>
+      )}
     </main>
   );
 }

@@ -26,7 +26,7 @@ export function loginLabel(user: SessionUser | null) {
 
 export const WORKSHOP_PATH = "/admin/workshop";
 
-// 관리자는 천체도(/admin), 4팀은 작업장, 나머지는 홈으로 보냅니다.
+// 관리자는 관리실(/admin), 4팀은 라운지, 나머지는 홈으로 보냅니다.
 export function homePath(user: SessionUser | null) {
   if (user?.isAdmin) return "/admin";
   return user?.team === ADMIN_TEAM ? WORKSHOP_PATH : "/";
@@ -37,7 +37,7 @@ type AppState = {
   setLoggedIn: (loggedIn: boolean) => void;
   user: SessionUser | null;
   setUser: (user: SessionUser | null) => void;
-  presenceToken: string | null; // 작업장 접속 표시용 토큰 (백엔드 /login이 발급)
+  presenceToken: string | null; // 라운지 접속 표시용 토큰 (백엔드 /login이 발급)
   setPresenceToken: (presenceToken: string | null) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;

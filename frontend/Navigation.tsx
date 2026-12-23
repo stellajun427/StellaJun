@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Grid2X2, House, Moon, Sun } from "lucide-react";
+import { Grid2X2, House, KeyRound, Moon, Sofa, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { loginLabel, type SessionUser } from "@/lib/app-store";
+import { ADMIN_TEAM, WORKSHOP_PATH, loginLabel, type SessionUser } from "@/lib/app-store";
+import { PasswordDialog } from "./PasswordDialog";
 import titanicIcon from "./assets/ship-icon.svg";
 import loginIcon from "./assets/login-icon.svg";
 import sajuIcon from "./assets/saju-icon.svg";
@@ -28,6 +29,7 @@ export function Navigation({
   onToggleTheme,
 }: NavigationProps) {
   const [open, setOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -126,7 +128,24 @@ export function Navigation({
               <Image src={sajuIcon} alt="" loading="eager" width={32} height={32} />
               재미사주
             </Link>
+            {loggedIn && (
+              <>
+                {(user?.isAdmin || user?.team === ADMIN_TEAM) && (
+                  <Link href={WORKSHOP_PATH} className={itemStyle} aria-current={currentPath === WORKSHOP_PATH ? "page" : undefined}>
+                    <Sofa className="size-8" aria-hidden="true" />
+                    라운지
+                  </Link>
+                )}
+                {user?.email && (
+                  <button type="button" className={itemStyle} onClick={() => setPasswordOpen(true)}>
+                    <KeyRound className="size-8" aria-hidden="true" />
+                    비밀번호 변경
+                  </button>
+                )}
+              </>
+            )}
           </nav>
+          {user?.email && <PasswordDialog email={user.email} open={passwordOpen} onOpenChange={setPasswordOpen} />}
         </div>
       </div>
     </header>
