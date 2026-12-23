@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Grid2X2, House, KeyRound, Moon, Sofa, Sun } from "lucide-react";
+import { Grid2X2, House, KeyRound, Moon, Shield, Sofa, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ADMIN_TEAM, WORKSHOP_PATH, loginLabel, type SessionUser } from "@/lib/app-store";
@@ -134,6 +134,12 @@ export function Navigation({
                   <Link href={WORKSHOP_PATH} className={itemStyle} aria-current={currentPath === WORKSHOP_PATH ? "page" : undefined}>
                     <Sofa className="size-8" aria-hidden="true" />
                     라운지
+                  </Link>
+                )}
+                {user?.isAdmin && (
+                  <Link href="/admin" className={itemStyle} aria-current={currentPath === "/admin" ? "page" : undefined}>
+                    <Shield className="size-8" aria-hidden="true" />
+                    관리실
                   </Link>
                 )}
                 {user?.email && (
