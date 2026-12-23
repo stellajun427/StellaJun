@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import sys
 import threading
+import types
 from time import monotonic
 from urllib.parse import urlencode
 from dotenv import load_dotenv
@@ -16,8 +17,16 @@ from pydantic import BaseModel
 from supabase import create_client
 
 if not __package__:
-    # `uvicorn main:app`처럼 backend/ 안에서 실행하면 저장소 루트를 경로에 넣어 backend 패키지로 불러온다.
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    _backend_dir = Path(__file__).resolve().parent
+    if _backend_dir.name == "backend":
+        # `uvicorn main:app`처럼 backend/ 안에서 실행하면 저장소 루트를 경로에 넣어 backend 패키지로 불러온다.
+        sys.path.insert(0, str(_backend_dir.parent))
+    elif "backend" not in sys.modules:
+        # Vercel처럼 backend/ 폴더 자체가 배포 루트(/var/task)가 되면 상위에 backend 폴더가 없다.
+        # 이 폴더를 backend 패키지로 등록해 `backend.spokes...` import가 그대로 동작하게 한다.
+        _backend_package = types.ModuleType("backend")
+        _backend_package.__path__ = [str(_backend_dir)]
+        sys.modules["backend"] = _backend_package
 
 from backend.spokes.agent.adapter.inbound.api.v1.router.agent_router import router as agent_router  # noqa: E402
 from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router  # noqa: E402
