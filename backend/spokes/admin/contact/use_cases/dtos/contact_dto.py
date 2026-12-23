@@ -80,10 +80,31 @@ class AddressEntryDto(BaseModel):
 
 
 class AddressEntry(AddressEntryDto):
-    """주소록 한 줄 (public.users)."""
+    """주소록 한 줄 (public.users). has_password는 초대 링크로 비밀번호를 등록했는지."""
 
     id: int
+    has_password: bool = False
 
 
 class AddressBook(BaseModel):
     items: list[AddressEntry]
+
+
+class InviteResult(BaseModel):
+    """초대 메일을 보낸 주소."""
+
+    sent: list[str]
+
+
+class InviteInfo(BaseModel):
+    """초대 링크 주인. 비밀번호 등록 화면에 보여 준다."""
+
+    name: str | None
+    email: str
+
+
+class StoredInvite(BaseModel):
+    """저장소에서 찾은 초대 (토큰 해시로 찾는다)."""
+
+    entry: AddressEntry
+    expires_at: str

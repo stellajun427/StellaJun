@@ -75,3 +75,23 @@ class AddressEntryRequest(BaseModel):
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
+
+
+class InviteRequest(BaseModel):
+    """POST /contact/admin/invites 요청 본문. Resend 일괄 발송은 한 번에 100통까지."""
+
+    entry_ids: list[int] = Field(min_length=1, max_length=100)
+
+
+class PasswordSetupRequest(BaseModel):
+    """POST /contact/invite 요청 본문."""
+
+    token: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=ContactConstants.PASSWORD_MIN)
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        if len(value.encode()) > ContactConstants.PASSWORD_MAX_BYTES:
+            raise ValueError("비밀번호가 너무 깁니다. 영문 기준 72자 이하로 정해 주세요.")
+        return value

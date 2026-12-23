@@ -15,6 +15,10 @@ class ContactGatewayPort(ABC):
         """메일을 보내고 메일 id를 돌려준다."""
 
     @abstractmethod
+    def send_batch(self, mails: list[OutgoingMailDto]) -> list[str]:
+        """메일 여러 통(100통 이하)을 한 번에 보내고 메일 id들을 돌려준다. 첨부는 보내지 않는다."""
+
+    @abstractmethod
     def list_emails(self, max_emails: int) -> list[MailSummary]:
         """보낸 메일을 최신순으로 max_emails개 안팎까지 모은다."""
 

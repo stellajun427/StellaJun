@@ -31,7 +31,8 @@ if not __package__:
 from backend.spokes.agent.adapter.inbound.api.v1.router.agent_router import router as agent_router  # noqa: E402
 from backend.shared.auth.adapter.inbound.api.v1.router.auth_router import router as auth_router  # noqa: E402
 from backend.spokes.admin.controller.admin_controller import router as admin_router  # noqa: E402
-from backend.spokes.admin.contact.adapter.inbound.api.v1.router.contact_router import router as contact_router  # noqa: E402
+from backend.spokes.admin.contact.adapter.inbound.api.v1.router.contact_router import invite_use_case, router as contact_router  # noqa: E402
+from backend.spokes.admin.contact.domain.exceptions.contact_exception import AdminConfigError  # noqa: E402
 from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.cctv_router import router as cctv_router  # noqa: E402
 from backend.spokes.workspace.seoul.adapter.inbound.api.v1.router.seoul_router import router as seoul_router  # noqa: E402
 from backend.spokes.launcher.feature.adapter.inbound.api.v1.router.feature_router import router as feature_router  # noqa: E402
@@ -164,6 +165,26 @@ def _user_info(user) -> dict:
     }
 
 
+def _password_hash_login(email: str, password: str) -> dict | None:
+    """Supabase Auth 계정이 아니면 초대 링크로 등록한 비밀번호(public.users.password_hash)로 확인한다.
+
+    이 로그인은 Supabase 세션이 없으므로 관리자 쿠키를 주지 않고 관리자 기능도 열지 않는다.
+    """
+    try:
+        member = invite_use_case.verify_password(email, password)
+    except AdminConfigError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+    except Exception as e:
+        print(f"[비밀번호(password_hash) 확인 오류] {type(e).__name__}: {e}", flush=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="로그인 확인 중 오류가 발생했습니다.",
+        )
+    if member is None:
+        return None
+    return {"id": str(member.id), "email": member.email, "name": member.name, "team": member.team, "topic": None, "is_admin": False}
+
+
 @app.post("/login")
 def login(data: LoginRequest, request: Request, response: Response):
     email = data.email.strip()
@@ -190,10 +211,13 @@ def login(data: LoginRequest, request: Request, response: Response):
             f"[Supabase AuthApiError] status={getattr(e, 'status', None)} message={e}",
             flush=True,
         )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="아이디 또는 비밀번호가 올바르지 않거나 승인되지 않은 계정입니다.",
-        )
+        member = _password_hash_login(email, password)
+        if member is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="아이디 또는 비밀번호가 올바르지 않거나 승인되지 않은 계정입니다.",
+            )
+        return {"ok": True, "user": member, "presence_token": _presence_start(member)}
     except HTTPException:
         raise
     except Exception as e:

@@ -11,3 +11,4 @@ python-calamine
 googlemaps
 folium
 resend
+bcrypt

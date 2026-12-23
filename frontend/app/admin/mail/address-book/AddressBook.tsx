@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type AddressEntry = { id: number; name: string; email: string; team: string | null; role: string | null };
+type AddressEntry = { id: number; name: string; email: string; team: string | null; role: string | null; has_password: boolean };
+type InviteResult = { sent: string[] };
 type AddressBookResponse = { items: AddressEntry[] };
 type ErrorState = { status: number; message: string };
 
@@ -61,10 +62,46 @@ function AddForm({ onAdded }: { onAdded: (entry: AddressEntry) => void }) {
   );
 }
 
+function InviteBar({ selected, onSent }: { selected: number[]; onSent: () => void }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<ErrorState | null>(null);
+  const [notice, setNotice] = useState("");
+
+  async function send() {
+    if (pending || selected.length === 0) return;
+    setPending(true);
+    setError(null);
+    setNotice("");
+    try {
+      const result = await api<InviteResult>("/contact/admin/invites", { entry_ids: selected });
+      setNotice(`${result.sent.length}명에게 초대 링크를 보냈습니다. 링크는 7일 동안 한 번만 쓸 수 있습니다.`);
+      onSent();
+    } catch (error) {
+      setError(toError(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="mt-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" onClick={() => void send()} disabled={pending || selected.length === 0}>
+          {pending ? "보내는 중…" : `선택한 ${selected.length}명에게 초대 링크 보내기`}
+        </Button>
+        <p className="text-xs text-muted-foreground">받은 사람은 링크에서 비밀번호를 등록하고, 이메일과 그 비밀번호로 로그인합니다.</p>
+      </div>
+      {notice && <p role="status" className="mt-3 text-sm text-primary">{notice}</p>}
+      {error && <ErrorNotice error={error} />}
+    </div>
+  );
+}
+
 export function AddressBook() {
   const [items, setItems] = useState<AddressEntry[] | null>(null);
   const [error, setError] = useState<ErrorState | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
 
   const load = useCallback(() => {
     api<AddressBookResponse>("/contact/admin/address-book")
@@ -83,39 +120,57 @@ export function AddressBook() {
     try {
       await apiDelete<{ ok: boolean }>(`/contact/admin/address-book/${id}`);
       setItems((current) => current?.filter((item) => item.id !== id) ?? current);
+      setSelected((current) => current.filter((item) => item !== id));
     } catch (error) {
       setError(toError(error));
     }
   }
+
+  function toggle(id: number) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
+  const allSelected = items !== null && items.length > 0 && selected.length === items.length;
 
   return (
     <>
       <AddForm onAdded={(entry) => setItems((current) => [...(current ?? []), entry])} />
       {error && <ErrorNotice error={error} />}
       {!items && !error && <p className="mt-6 text-sm text-muted-foreground">주소록을 불러오는 중…</p>}
+      {items && <InviteBar selected={selected} onSent={() => { setSelected([]); load(); }} />}
       {items && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border">
+        <div className="mt-4 overflow-x-auto rounded-2xl border">
           <table className="w-full text-sm">
             <caption className="sr-only">주소록</caption>
             <thead className="bg-muted/50 text-left text-muted-foreground">
               <tr>
+                <th scope="col" className="w-10 px-4 py-2">
+                  <input type="checkbox" aria-label="전체 선택" className="size-4 accent-primary" checked={allSelected}
+                    onChange={() => setSelected(allSelected ? [] : items.map((item) => item.id))} />
+                </th>
                 <th scope="col" className="px-4 py-2 font-medium">이름</th>
                 <th scope="col" className="px-4 py-2 font-medium">이메일</th>
                 <th scope="col" className="px-4 py-2 font-medium">팀</th>
                 <th scope="col" className="px-4 py-2 font-medium">역할</th>
+                <th scope="col" className="px-4 py-2 font-medium">비밀번호</th>
                 <th scope="col" className="px-4 py-2"><span className="sr-only">관리</span></th>
               </tr>
             </thead>
             <tbody>
               {items.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">주소록이 비어 있습니다.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">주소록이 비어 있습니다.</td></tr>
               )}
               {items.map((item) => (
                 <tr key={item.id} className="border-t">
+                  <td className="px-4 py-2">
+                    <input type="checkbox" aria-label={`${item.name} 선택`} className="size-4 accent-primary"
+                      checked={selected.includes(item.id)} onChange={() => toggle(item.id)} />
+                  </td>
                   <td className="px-4 py-2 font-medium">{item.name}</td>
                   <td className="px-4 py-2">{item.email}</td>
                   <td className="px-4 py-2">{item.team ?? "-"}</td>
                   <td className="px-4 py-2">{item.role ?? "-"}</td>
+                  <td className="px-4 py-2">{item.has_password ? "등록됨" : <span className="text-muted-foreground">미등록</span>}</td>
                   <td className="px-4 py-2 text-right">
                     <Button type="button" size="sm" variant={confirmId === item.id ? "destructive" : "ghost"}
                       onClick={() => void remove(item.id)} onBlur={() => setConfirmId(null)}>

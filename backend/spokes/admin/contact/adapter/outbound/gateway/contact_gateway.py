@@ -43,6 +43,13 @@ class ContactGateway(ContactGatewayPort):
             ]
         return resend.Emails.send(params)["id"]
 
+    def send_batch(self, mails: list[OutgoingMailDto]) -> list[str]:
+        self._connect()
+        params: list[resend.Emails.SendParams] = [
+            {"from": mail.sender, "to": mail.to, "subject": mail.subject, "text": mail.text} for mail in mails
+        ]
+        return [item["id"] for item in resend.Batch.send(params)["data"]]
+
     def list_emails(self, max_emails: int) -> list[MailSummary]:
         self._connect()
         emails, after = [], None
