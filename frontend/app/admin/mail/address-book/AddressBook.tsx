@@ -16,7 +16,7 @@ function toError(error: unknown): ErrorState {
 }
 
 function ErrorNotice({ error }: { error: ErrorState }) {
-  const hint = error.status === 401 || error.status === 403 ? " 로그인 화면에서 관리자 계정으로 Google 로그인해 주세요." : "";
+  const hint = error.status === 401 || error.status === 403 ? " 로그인 화면에서 관리자 계정으로 로그인해 주세요." : "";
   return <p role="alert" className="mt-4 text-sm text-destructive">{error.message}{hint}</p>;
 }
 

@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   function logout() {
     if (presenceToken) api("/presence/leave", { token: presenceToken }).catch(() => undefined);
+    api("/auth/logout", {}).catch(() => undefined);
     setLoggedIn(false);
   }
 

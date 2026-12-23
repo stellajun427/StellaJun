@@ -9,7 +9,7 @@ export default function AddressBookPage() {
         <ChevronLeft className="size-4" aria-hidden="true" /> 메일 관리
       </Link>
       <h1 className="mt-3 text-2xl font-bold tracking-tight">주소록 관리</h1>
-      <p className="mt-1 text-sm text-muted-foreground">메일을 보낼 사람을 관리합니다. 관리자 계정으로 Google 로그인해야 볼 수 있습니다.</p>
+      <p className="mt-1 text-sm text-muted-foreground">메일을 보낼 사람을 관리합니다. 관리자 계정으로 로그인해야 볼 수 있습니다.</p>
       <AddressBook />
     </main>
   );

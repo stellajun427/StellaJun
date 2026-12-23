@@ -38,7 +38,7 @@ def require_admin(request: Request) -> str:
     except PermissionError as error:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(error)) from error
     if not email:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "관리자 계정으로 Google 로그인해 주세요.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "관리자 계정으로 로그인해 주세요.")
     return email
 
 

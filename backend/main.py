@@ -10,7 +10,7 @@ import types
 from time import monotonic
 from urllib.parse import urlencode
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -165,7 +165,7 @@ def _user_info(user) -> dict:
 
 
 @app.post("/login")
-def login(data: LoginRequest):
+def login(data: LoginRequest, request: Request, response: Response):
     email = data.email.strip()
     password = data.password
     if not email or not password:
@@ -179,7 +179,7 @@ def login(data: LoginRequest):
 
     supabase = _create_supabase_client()
     try:
-        response = supabase.auth.sign_in_with_password(
+        auth_response = supabase.auth.sign_in_with_password(
             {
                 "email": email,
                 "password": password,
@@ -203,14 +203,28 @@ def login(data: LoginRequest):
             detail="로그인 확인 중 오류가 발생했습니다.",
         )
 
-    if not response or not response.user or not response.session:
+    if not auth_response or not auth_response.user or not auth_response.session:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="아이디 또는 비밀번호가 올바르지 않습니다.",
         )
 
-    user_info = _user_info(response.user)
+    user_info = _user_info(auth_response.user)
+    if user_info["is_admin"]:
+        # 관리자는 메일 관리처럼 서버가 쿠키로 본인을 확인하는 기능을 쓰므로, Google 로그인과 같은 세션 쿠키를 준다.
+        session = auth_response.session
+        response.set_cookie(
+            COOKIE, session.access_token, max_age=session.expires_in, httponly=True,
+            samesite="lax", secure=request.url.scheme == "https", path="/",
+        )
     return {"ok": True, "user": user_info, "presence_token": _presence_start(user_info)}
+
+
+@app.post("/auth/logout")
+def logout(response: Response):
+    """로그인 세션 쿠키를 지운다 (Google·비밀번호 로그인 공통)."""
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
 
 
 class ChangePasswordRequest(BaseModel):
