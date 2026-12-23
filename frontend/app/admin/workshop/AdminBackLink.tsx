@@ -11,7 +11,7 @@ export function AdminBackLink() {
   return (
     <Link
       href="/admin"
-      className="flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex items-center gap-1 rounded-md border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <Orbit className="size-3.5" aria-hidden="true" /> 천체도로 돌아가기
     </Link>

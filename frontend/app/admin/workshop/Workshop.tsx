@@ -1,20 +1,51 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "@/api";
-import { CalendarCheck, MessagesSquare, Monitor, Presentation, Sofa, UserRound, Users } from "lucide-react";
-import { MY_TEAM, TEAMS, type Agent } from "../agents";
+import { MY_TEAM } from "../agents";
 import { AdminBackLink } from "./AdminBackLink";
 
-// 방 주인 순서: 김준원의 방이 첫 번째 방입니다.
-const ROOM_ORDER = ["김준원", "김현기", "최승권", "국경민"];
-const members = TEAMS.find(({ team }) => team === MY_TEAM)?.agents ?? [];
-const ROOMS: Agent[] = ROOM_ORDER.flatMap((name) => members.filter((member) => member.name === name));
-// 작업장에서 맡는 에이전트 역할
-const WORKSHOP_ROLES: Record<string, string> = { 김준원: "퍼블리셔", 김현기: "아키텍트", 최승권: "디벨로퍼", 국경민: "DBA" };
-const ROOM_TINTS = ["bg-emerald-500/10", "bg-sky-500/10", "bg-amber-500/10", "bg-violet-500/10"];
+type Point = { x: number; y: number };
+type StarAgent = { name: string; role: string; description: string; tracked: boolean };
 
+// 정오각형 꼭짓점에 놓이는 다섯 별입니다. 위쪽 꼭짓점부터 시계 방향입니다.
+// 강사 별은 접속 기록 대상이 아니라 항상 회색입니다.
+const STAR_AGENTS: StarAgent[] = [
+  { name: "김준원", role: "퍼블리셔", description: "화면 마크업과 스타일을 맡습니다.", tracked: true },
+  { name: "김현기", role: "아키텍트", description: "전체 구조와 설계를 맡습니다.", tracked: true },
+  { name: "최승권", role: "디벨로퍼", description: "기능 구현을 맡습니다.", tracked: true },
+  { name: "국경민", role: "DBA", description: "데이터베이스 설계와 관리를 맡습니다.", tracked: true },
+  { name: "강사", role: "강사", description: "팀 작업을 돕고 검토합니다.", tracked: false },
+];
+const MEMBER_COUNT = STAR_AGENTS.filter(({ tracked }) => tracked).length;
+
+const WIDTH = 1000;
+const HEIGHT = 620;
+const CENTER = { x: 500, y: 330 };
+const RADIUS = 215;
+const CARD = { width: 150, height: 214, gap: 34 };
 const POLL_MS = 10_000;
+const RETURN_RATE = 1.1; // 놓은 별이 제자리로 돌아오는 속도 (작을수록 천천히)
+const FLOAT = { x: 4, y: 6 }; // 둥실 떠 있는 움직임의 폭
+
+const VERTICES = STAR_AGENTS.map((_, index) => {
+  const angle = -Math.PI / 2 + (index * 2 * Math.PI) / STAR_AGENTS.length;
+  return { x: CENTER.x + RADIUS * Math.cos(angle), y: CENTER.y + RADIUS * Math.sin(angle) };
+});
+
+// 고정 시드로 작은 별을 흩뿌려 서버·클라이언트 렌더 결과를 같게 유지합니다.
+const DUST = (() => {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 260 }, (_, index) => ({
+    x: rand() * WIDTH,
+    y: rand() * HEIGHT,
+    r: rand() * 1.2 + 0.25,
+    o: rand() * 0.6 + 0.25,
+    twinkle: index % 7 === 0,
+    delay: rand() * 4,
+  }));
+})();
 
 // 백엔드에서 지금 접속한 팀원 이름을 주기적으로 받아옵니다.
 function useOnlineMembers() {
@@ -40,119 +71,230 @@ function useOnlineMembers() {
   return online;
 }
 
-const STATUSES = [
-  { label: "접속", dot: "bg-emerald-500" },
-  { label: "미접속", dot: "bg-muted-foreground/50" },
-  { label: "회의 중", dot: "bg-sky-500" },
-  { label: "자리 비움", dot: "bg-amber-500" },
-];
+// 네 갈래로 빛나는 별 모양
+function sparklePath(x: number, y: number, size: number) {
+  const k = size * 0.16;
+  return `M ${x} ${y - size} Q ${x + k} ${y - k} ${x + size} ${y} Q ${x + k} ${y + k} ${x} ${y + size} Q ${x - k} ${y + k} ${x - size} ${y} Q ${x - k} ${y - k} ${x} ${y - size} Z`;
+}
 
-const ACTIONS = [
-  { label: "내 자리", icon: UserRound },
-  { label: "팀 채팅", icon: MessagesSquare },
-  { label: "회의실", icon: Users },
-  { label: "작업 관리", icon: CalendarCheck },
-];
+// 별 바깥쪽에 카드를 둡니다. 오른쪽 별은 오른쪽, 왼쪽 별은 왼쪽, 위쪽 별은 오른쪽.
+// 카드 방향은 별의 원래 자리 기준으로 정해, 끌어도 카드가 좌우로 뒤집히지 않게 합니다.
+function cardPosition(home: Point, star: Point) {
+  const toRight = home.x >= CENTER.x - 1;
+  const x = toRight ? star.x + CARD.gap : star.x - CARD.gap - CARD.width;
+  const y = Math.min(Math.max(star.y - CARD.height / 2, 8), HEIGHT - CARD.height - 8);
+  return { x, y };
+}
 
-function Desk({ name, role, online = false }: { name: string; role?: string; online?: boolean }) {
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+const ZERO_OFFSETS: Point[] = STAR_AGENTS.map(() => ({ x: 0, y: 0 }));
+
+// 별이 둥실 떠 있는 시간(초)과, 끌어서 옮긴 만큼의 위치 차이(offset)를 관리합니다.
+// 놓으면 offset이 지수적으로 줄어 제자리로 천천히 돌아옵니다.
+function useFloatingStars() {
+  const [seconds, setSeconds] = useState(0);
+  const [offsets, setOffsets] = useState<Point[]>(ZERO_OFFSETS);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const draggingRef = useRef<number | null>(null);
+  const grabRef = useRef<Point>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const floating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if (floating) setSeconds((value) => value + delta);
+      const keep = Math.exp(-delta * RETURN_RATE);
+      setOffsets((previous) => {
+        if (previous.every((offset, index) => index === draggingRef.current || (Math.abs(offset.x) < 0.05 && Math.abs(offset.y) < 0.05))) return previous;
+        return previous.map((offset, index) => (index === draggingRef.current ? offset : { x: offset.x * keep, y: offset.y * keep }));
+      });
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const toSvgPoint = (event: PointerEvent<SVGElement>): Point | null => {
+    const svg = event.currentTarget.ownerSVGElement;
+    const matrix = svg?.getScreenCTM();
+    if (!svg || !matrix) return null;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    return { x: clamp(point.x, 20, WIDTH - 20), y: clamp(point.y, 20, HEIGHT - 20) };
+  };
+
+  const dragHandlers = (index: number) => ({
+    onPointerDown: (event: PointerEvent<SVGGElement>) => {
+      const point = toSvgPoint(event);
+      if (!point) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const home = VERTICES[index];
+      grabRef.current = { x: point.x - home.x - offsets[index].x, y: point.y - home.y - offsets[index].y };
+      draggingRef.current = index;
+      setDragging(index);
+    },
+    onPointerMove: (event: PointerEvent<SVGGElement>) => {
+      if (draggingRef.current !== index) return;
+      const point = toSvgPoint(event);
+      if (!point) return;
+      const home = VERTICES[index];
+      const next = { x: point.x - home.x - grabRef.current.x, y: point.y - home.y - grabRef.current.y };
+      setOffsets((previous) => previous.map((offset, i) => (i === index ? next : offset)));
+    },
+    onPointerUp: () => {
+      draggingRef.current = null;
+      setDragging(null);
+    },
+    onPointerCancel: () => {
+      draggingRef.current = null;
+      setDragging(null);
+    },
+  });
+
+  const positions: Point[] = VERTICES.map((home, index) => {
+    const bob = dragging === index ? { x: 0, y: 0 } : { x: FLOAT.x * Math.sin(seconds * 0.7 + index * 1.7), y: FLOAT.y * Math.sin(seconds * 0.55 + index * 2.3) };
+    return { x: home.x + offsets[index].x + bob.x, y: home.y + offsets[index].y + bob.y };
+  });
+
+  return { positions, dragging, dragHandlers };
+}
+
+function AgentCard({ agent, number }: { agent: StarAgent; number: number }) {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-lg border bg-card px-3 py-2 text-center shadow-sm">
-      <div className="flex items-end gap-1 text-muted-foreground">
-        <Monitor className="size-5" aria-hidden="true" />
-        <span className="grid size-7 place-items-center rounded-full bg-muted">
-          <UserRound className="size-4" aria-hidden="true" />
-        </span>
+    <div className="relative h-full w-full animate-in fade-in zoom-in-75 duration-500">
+      <div className="flex h-full flex-col rounded-[10px] border-[3px] border-amber-950/70 bg-gradient-to-b from-amber-500 to-amber-700 p-[5px] shadow-[0_0_18px_rgba(255,255,255,0.35)]">
+        {/* 제목 리본 */}
+        <div className="relative z-10 mx-[-8px] rounded-sm border-2 border-slate-500 bg-gradient-to-b from-slate-100 to-slate-300 py-[2px] text-center text-[13px] font-extrabold text-emerald-700 shadow">
+          {agent.name}
+        </div>
+        {/* 그림 칸 */}
+        <div className="relative mt-[-4px] h-[78px] overflow-hidden rounded-sm border-2 border-slate-400 bg-gradient-to-br from-indigo-950 via-blue-800 to-blue-950">
+          <svg viewBox="0 0 100 60" className="h-full w-full" aria-hidden="true">
+            <path d={sparklePath(38, 32, 22)} fill="white" />
+            <path d={sparklePath(62, 26, 12)} fill="#bae6fd" />
+            {[
+              [12, 12],
+              [84, 14],
+              [80, 46],
+              [18, 48],
+              [52, 52],
+            ].map(([cx, cy]) => (
+              <path key={`${cx}-${cy}`} d={sparklePath(cx, cy, 2.6)} fill="#7dd3fc" />
+            ))}
+            <path d="M 70 4 Q 98 20 74 58" fill="none" stroke="white" strokeOpacity={0.75} strokeWidth={5} strokeLinecap="round" />
+          </svg>
+        </div>
+        {/* 분류 탭 */}
+        <div className="mx-auto mt-[-6px] rounded-sm border border-slate-500 bg-slate-300 px-2 text-[10px] font-semibold text-slate-700">{agent.role}</div>
+        {/* 설명 칸 */}
+        <div className="mt-1 flex flex-1 items-center justify-center rounded-sm bg-amber-900/85 px-2 text-center text-[10.5px] leading-snug text-amber-50">
+          {agent.description}
+        </div>
       </div>
-      <p className="flex items-center gap-1 text-sm font-medium">
-        <span
-          className={`size-2 rounded-full ${online ? "bg-emerald-500 shadow-[0_0_6px_2px] shadow-emerald-500/60" : "bg-muted-foreground/50"}`}
-          aria-label={online ? "접속" : "미접속"}
-        />
-        {name}
-      </p>
-      {role && <p className="text-xs text-muted-foreground">{role}</p>}
+      {/* 번호 배지 */}
+      <div className="absolute -top-2.5 -left-2.5 grid size-7 place-items-center rounded-full border-2 border-amber-200 bg-gradient-to-b from-orange-400 to-red-600 text-xs font-bold text-white shadow">
+        {number}
+      </div>
     </div>
-  );
-}
-
-function Room({ title, tint, children, className = "" }: { title: string; tint: string; children: ReactNode; className?: string }) {
-  return (
-    <section aria-label={title} className={`flex flex-col items-center gap-4 rounded-xl border p-4 ${tint} ${className}`}>
-      <h2 className="rounded-md bg-foreground/80 px-3 py-1 text-xs font-semibold text-background">{title}</h2>
-      <div className="flex flex-1 flex-wrap items-center justify-center gap-3">{children}</div>
-    </section>
-  );
-}
-
-function PersonRoom({ agent, index, online }: { agent: Agent; index: number; online: boolean }) {
-  const owner = agent.name ?? agent.role;
-  return (
-    <Room title={`${owner}의 방`} tint={ROOM_TINTS[index % ROOM_TINTS.length]}>
-      <Desk name={WORKSHOP_ROLES[owner] ? `${owner} ${WORKSHOP_ROLES[owner]}` : owner} online={online} />
-    </Room>
   );
 }
 
 export function Workshop() {
   const online = useOnlineMembers();
-  const isOnline = (agent: Agent | undefined) => Boolean(agent?.name && online.includes(agent.name));
-  const [first, second, third, fourth] = ROOMS;
+  const isOn = STAR_AGENTS.map(({ name, tracked }) => tracked && online.includes(name));
+  const onlineCount = isOn.filter(Boolean).length;
+  const { positions, dragging, dragHandlers } = useFloatingStars();
+
+  // 접속한 별끼리 오각형 테두리만 잇습니다 (이웃한 꼭짓점끼리만, 안쪽을 가로지르는 선은 없음).
+  const edges = positions.map((from, index) => ({ from, to: positions[(index + 1) % positions.length], on: isOn[index] && isOn[(index + 1) % positions.length] }));
 
   return (
-    <main className="mx-auto flex w-[calc(100%-2rem)] max-w-[80rem] flex-1 flex-col gap-4 py-6">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold tracking-tight">{MY_TEAM} 작업장</h1>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            접속 {ROOMS.filter(isOnline).length} / {ROOMS.length}
-          </span>
-        </div>
-        <AdminBackLink />
-      </header>
+    <main className="relative h-[calc(100dvh-3.5rem)] min-h-[560px] w-full overflow-hidden bg-[#050b1f] text-white">
+      {/* 푸르스름한 우주와 작은 별 */}
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <defs>
+          <radialGradient id="workshop-sky" cx="50%" cy="48%" r="75%">
+            <stop offset="0%" stopColor="#1d4ed8" stopOpacity={0.55} />
+            <stop offset="45%" stopColor="#1e3a8a" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="#050b1f" stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <rect width={WIDTH} height={HEIGHT} fill="url(#workshop-sky)" />
+        {DUST.map((dot, index) => (
+          <circle
+            key={index}
+            cx={dot.x}
+            cy={dot.y}
+            r={dot.r}
+            fill="white"
+            fillOpacity={dot.o}
+            className={dot.twinkle ? "motion-safe:animate-pulse" : undefined}
+            style={dot.twinkle ? { animationDelay: `${dot.delay}s` } : undefined}
+          />
+        ))}
+      </svg>
 
-      <div className="grid gap-3 rounded-2xl border-4 border-amber-900/40 bg-amber-100/40 p-3 md:grid-cols-[1fr_1.1fr_1fr] md:grid-rows-[auto_1fr_auto] dark:bg-amber-950/20">
-        {first && <PersonRoom agent={first} index={0} online={isOnline(first)} />}
-        <Room title="강사실" tint="bg-teal-500/10">
-          <Desk name="강사" />
-        </Room>
-        {second && <PersonRoom agent={second} index={1} online={isOnline(second)} />}
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="absolute inset-0 h-full w-full" role="group" aria-label={`${MY_TEAM} 작업장: ${onlineCount}명 접속`}>
+        <defs>
+          <radialGradient id="star-glow">
+            <stop offset="0%" stopColor="white" stopOpacity={0.85} />
+            <stop offset="35%" stopColor="#bfdbfe" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="#bfdbfe" stopOpacity={0} />
+          </radialGradient>
+        </defs>
 
-        {third && <PersonRoom agent={third} index={2} online={isOnline(third)} />}
-        <Room title="중앙 회의실" tint="bg-purple-500/10">
-          <div className="grid size-36 place-items-center rounded-full border-4 border-amber-900/30 bg-amber-200/60 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
-            <Presentation className="size-6" aria-hidden="true" />
-          </div>
-        </Room>
-        {fourth && <PersonRoom agent={fourth} index={3} online={isOnline(fourth)} />}
+        {edges.map(({ from, to, on }, index) =>
+          on ? (
+            <line key={index} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="white" strokeOpacity={0.85} strokeWidth={2} className="pointer-events-none animate-in fade-in duration-700" />
+          ) : null,
+        )}
 
-        <Room title="공용 로비" tint="bg-muted/60" className="md:col-span-3">
-          <Sofa className="size-6 text-muted-foreground" aria-hidden="true" />
-          <Sofa className="size-6 text-muted-foreground" aria-hidden="true" />
-        </Room>
-      </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-3">
-        <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {STATUSES.map(({ label, dot }) => (
-            <li key={label} className="flex items-center gap-1">
-              <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" /> {label}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          {ACTIONS.map(({ label, icon: Icon }) => (
-            <button
-              key={label}
-              type="button"
-              disabled
-              title="준비 중"
-              className="flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs text-muted-foreground disabled:cursor-not-allowed"
+        {STAR_AGENTS.map((agent, index) => {
+          const { x, y } = positions[index];
+          const on = isOn[index];
+          return (
+            <g
+              key={agent.name}
+              {...dragHandlers(index)}
+              className={dragging === index ? "cursor-grabbing" : "cursor-grab"}
+              style={{ touchAction: "none" }}
+              aria-label={`${agent.name} 별 (끌어서 옮길 수 있음)`}
             >
-              <Icon className="size-3.5" aria-hidden="true" /> {label}
-            </button>
-          ))}
-        </div>
-      </footer>
+              <circle cx={x} cy={y} r={40} fill="transparent" />
+              {on && <circle cx={x} cy={y} r={58} fill="url(#star-glow)" className="animate-in fade-in duration-700" />}
+              <path d={sparklePath(x, y, on ? 30 : 24)} fill={on ? "white" : "#6b7280"} fillOpacity={on ? 1 : 0.75} className="transition-[fill,fill-opacity] duration-700" />
+              <text x={x} y={y + 50} className="pointer-events-none select-none" textAnchor="middle" fontSize={14} fontWeight={600} fill={on ? "white" : "#9ca3af"}>
+                {agent.name}
+              </text>
+              <text x={x} y={y + 67} className="pointer-events-none select-none" textAnchor="middle" fontSize={11} fill={on ? "#dbeafe" : "#6b7280"}>
+                {on ? agent.role : "미접속"}
+              </text>
+            </g>
+          );
+        })}
+
+        {STAR_AGENTS.map((agent, index) => {
+          if (!isOn[index]) return null;
+          const { x, y } = cardPosition(VERTICES[index], positions[index]);
+          return (
+            <foreignObject key={agent.name} x={x} y={y} width={CARD.width} height={CARD.height} className="pointer-events-none overflow-visible">
+              <AgentCard agent={agent} number={index + 1} />
+            </foreignObject>
+          );
+        })}
+      </svg>
+
+      <div className="absolute top-4 left-4 flex items-center gap-2">
+        <h1 className="text-lg font-bold tracking-tight">{MY_TEAM} 작업장</h1>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/80">
+          접속 {onlineCount} / {MEMBER_COUNT}
+        </span>
+      </div>
+      <div className="absolute top-4 right-4">
+        <AdminBackLink />
+      </div>
     </main>
   );
 }
