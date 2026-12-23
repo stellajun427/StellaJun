@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import threading
+from time import monotonic
 from urllib.parse import urlencode
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, status
@@ -149,6 +151,7 @@ def _user_info(user) -> dict:
         "name": user_metadata.get("name"),
         "team": app_metadata.get("team"),
         "topic": user_metadata.get("topic"),
+        "is_admin": _google_allowed(user.email),
     }
 
 
@@ -197,7 +200,56 @@ def login(data: LoginRequest):
             detail="아이디 또는 비밀번호가 올바르지 않습니다.",
         )
 
-    return {"ok": True, "user": _user_info(response.user)}
+    user_info = _user_info(response.user)
+    return {"ok": True, "user": user_info, "presence_token": _presence_start(user_info)}
+
+
+# 접속 현황: 로그인하면 백엔드가 접속 토큰을 발급하고, 프론트가 주기적으로 신호(heartbeat)를 보냅니다.
+# 신호가 PRESENCE_TTL초 동안 없으면 미접속으로 봅니다. 서버 메모리에만 두므로 서버를 재시작하면 비워집니다.
+PRESENCE_TTL = 60
+WORKSHOP_TEAM = "4팀"
+_presence: dict[str, dict] = {}
+_presence_lock = threading.Lock()
+
+
+class PresenceRequest(BaseModel):
+    token: str
+
+
+def _presence_start(user_info: dict) -> str:
+    token = secrets.token_urlsafe(24)
+    with _presence_lock:
+        _presence[token] = {"name": user_info.get("name"), "team": user_info.get("team"), "seen": monotonic()}
+    return token
+
+
+@app.post("/presence/heartbeat")
+def presence_heartbeat(data: PresenceRequest):
+    with _presence_lock:
+        entry = _presence.get(data.token)
+        if entry is None or monotonic() - entry["seen"] > PRESENCE_TTL:
+            _presence.pop(data.token, None)
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="접속 정보가 없습니다. 다시 로그인해 주세요.")
+        entry["seen"] = monotonic()
+    return {"ok": True}
+
+
+@app.post("/presence/leave")
+def presence_leave(data: PresenceRequest):
+    with _presence_lock:
+        _presence.pop(data.token, None)
+    return {"ok": True}
+
+
+@app.get("/presence/workshop")
+def presence_workshop():
+    """작업장 팀원 중 지금 접속한 사람의 이름만 돌려준다."""
+    now = monotonic()
+    with _presence_lock:
+        for token in [token for token, entry in _presence.items() if now - entry["seen"] > PRESENCE_TTL]:
+            del _presence[token]
+        online = sorted({entry["name"] for entry in _presence.values() if entry["team"] == WORKSHOP_TEAM and entry["name"]})
+    return {"online": online}
 
 
 GOOGLE_VERIFIER_COOKIE = "google_code_verifier"

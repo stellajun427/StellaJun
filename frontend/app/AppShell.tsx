@@ -3,11 +3,29 @@
 import { type ReactNode, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Navigation } from "../Navigation";
+import { api } from "../api";
 import { useAppStore } from "../lib/app-store";
+
+const HEARTBEAT_MS = 25_000; // 백엔드 PRESENCE_TTL(60초)보다 짧게
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const { loggedIn, setLoggedIn, user, theme, setTheme } = useAppStore();
+  const { loggedIn, setLoggedIn, user, theme, setTheme, presenceToken, setPresenceToken } = useAppStore();
+
+  // 로그인해 있는 동안 접속 신호를 보냅니다. 백엔드가 토큰을 모르면(서버 재시작 등) 신호를 멈춥니다.
+  useEffect(() => {
+    if (!presenceToken) return;
+    const beat = () => {
+      api("/presence/heartbeat", { token: presenceToken }).catch(() => setPresenceToken(null));
+    };
+    const timer = window.setInterval(beat, HEARTBEAT_MS);
+    return () => window.clearInterval(timer);
+  }, [presenceToken, setPresenceToken]);
+
+  function logout() {
+    if (presenceToken) api("/presence/leave", { token: presenceToken }).catch(() => undefined);
+    setLoggedIn(false);
+  }
 
   useEffect(() => {
     try {
@@ -38,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         loggedIn={loggedIn}
         user={user}
         theme={theme}
-        onLogout={() => setLoggedIn(false)}
+        onLogout={logout}
         onToggleTheme={toggleTheme}
       />
       {children}

@@ -7,16 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, apiBaseUrl } from "@/api";
-import { homePath, useAppStore, type SessionUser } from "@/lib/app-store";
-
-type LoginResponse = {
-  ok?: boolean;
-  user?: { email?: string; name?: string | null; team?: string | null; topic?: string | null };
-};
-
-function toSessionUser(user: NonNullable<LoginResponse["user"]>): SessionUser {
-  return { email: user.email ?? "", name: user.name ?? null, team: user.team ?? null, topic: user.topic ?? null };
-}
+import { homePath, toSessionUser, useAppStore, type LoginResponse } from "@/lib/app-store";
 
 export function LoginForm() {
   const router = useRouter();
@@ -24,6 +15,7 @@ export function LoginForm() {
   const setLoggedIn = useAppStore((state) => state.setLoggedIn);
   const user = useAppStore((state) => state.user);
   const setUser = useAppStore((state) => state.setUser);
+  const setPresenceToken = useAppStore((state) => state.setPresenceToken);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -78,6 +70,7 @@ export function LoginForm() {
         throw new Error("로그인 응답이 올바르지 않습니다.");
       }
       setUser(toSessionUser(data.user));
+      setPresenceToken(data.presence_token ?? null);
       setLoggedIn(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : "로그인에 실패했습니다.");
